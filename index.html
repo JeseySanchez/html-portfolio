@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Instrument+Serif:ital@1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="preload" as="image" href="img/hero-neg-d.webp" media="(min-aspect-ratio: 1/1)" />
-  <link rel="preload" as="image" href="img/hero-neg-m.webp" media="(max-aspect-ratio: 1/1)" />
+  <link rel="preload" as="image" href="img/hero-d.webp" media="(min-aspect-ratio: 1/1)" />
+  <link rel="preload" as="image" href="img/hero-m.webp" media="(max-aspect-ratio: 1/1)" />
   <link rel="stylesheet" href="vendor/lenis.css" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
@@ -38,11 +38,11 @@
   </header>
 
   <main id="top">
-    <!-- ── HERO: the light table. Scrolling circles one frame, lifts it and develops it. ── -->
+    <!-- ── HERO: the light table. Scrolling circles one print and lifts it to fill the screen. ── -->
     <section class="stage hero" id="hero" aria-label="Introduction">
       <div class="stage__pin hero__pin">
         <div class="hero__table" aria-hidden="true">
-          <div class="sheet"></div>
+          <div class="prints"></div>
           <div class="hero__fade"></div>
           <svg class="pencil" viewBox="0 0 220 150" fill="none" preserveAspectRatio="none">
             <path pathLength="1" d="M 30 36 C 62 10 152 6 192 30 C 222 50 214 112 170 132 C 120 152 46 146 20 112 C 0 84 12 52 52 26 C 70 15 96 10 118 12" />
@@ -57,11 +57,6 @@
               <source media="(max-aspect-ratio: 1/1)" srcset="img/hero-m.webp" />
               <img class="print__pos" src="img/hero-d.webp" alt="" width="2048" height="1360" decoding="async" />
             </picture>
-            <div class="print__paper"></div>
-            <picture>
-              <source media="(max-aspect-ratio: 1/1)" srcset="img/hero-neg-m.webp" />
-              <img class="print__neg" src="img/hero-neg-d.webp" alt="" width="1200" height="797" decoding="async" />
-            </picture>
             <div class="print__scrim"></div>
           </div>
         </div>
@@ -70,10 +65,10 @@
         <div class="hud hud--right" aria-hidden="true" data-hud="right">Frame 14A</div>
 
         <div class="card">
-          <p class="card__eyebrow">Contact sheet 07 · Roll 214</p>
+          <p class="card__eyebrow">Selects · winter edit</p>
           <h1 class="card__name">Jesey Sanchez</h1>
           <p class="card__role">Portrait &amp; editorial photographer. Film and digital, for magazines, brands and people worth remembering properly.</p>
-          <p class="card__hint" aria-hidden="true">scroll to develop ↓</p>
+          <p class="card__hint" aria-hidden="true">scroll to pick one ↓</p>
         </div>
 
         <div class="hero__copy">

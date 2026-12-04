@@ -89,51 +89,47 @@
   // ─────────────────────────────────────────────────────────
   // 0.00–0.04  hold on the light table
   // 0.03–0.16  the index card slides away
-  // 0.04–0.17  the grease pencil circles frame 14A; "this one." is written beside it
-  // 0.20–0.27  the circle fades as the frame is picked up
-  // 0.18–0.60  the frame lifts off the sheet and grows to fill the screen, still a negative
+  // 0.04–0.17  the grease pencil circles print 14A; "this one." is written beside it
+  // 0.18–0.27  the circle fades and the print's white border lifts away
+  // 0.18–0.62  the photograph lifts off the table and grows to fill the screen
   // 0.22–0.55  the light table goes dark around it
-  // 0.42–0.53  under the enlarger: the negative burns out to white paper
-  // 0.50–0.76  in the developer: the print comes up out of the white
-  // 0.74–0.88  the headline settles on the finished print
+  // 0.66–0.82  the headline settles on the photograph
   const BEATS = {
     card: [0.03, 0.16],
     pencil: [0.04, 0.17],
     note: [0.12, 0.18],
-    pencilOut: [0.2, 0.27],
-    lift: [0.18, 0.6],
+    pencilOut: [0.18, 0.27],
+    border: [0.18, 0.27],
+    lift: [0.18, 0.62],
     dim: [0.22, 0.55],
-    neg: [0.42, 0.53],
-    dev: [0.5, 0.76],
-    copy: [0.74, 0.88],
+    copy: [0.66, 0.82],
   };
 
-  // Seven strips of nine frames, cut from the stand-in sittings. 'S' is the select.
-  const STRIPS = [
-    ['b1', 'b2', 'b3', 'b1', 'b2', 'b3', 'c1', 'c2', 'c3'],
-    ['d1', 'd3', 'd2', 'd1', 'd3', 'e1', 'e3', 'e2', 'e1'],
-    ['h1', 'h2', 'h1', 'a1', 'a5', 'a4', 'a2', 'a3', 'a1'],
-    ['a5', 'a1', 'a3', 'a2', 'S', 'a4', 'a5', 'a2', 'a3'],
-    ['f1', 'f3', 'f2', 'f1', 'f3', 'g1', 'g3', 'g2', 'g1'],
-    ['c3', 'c1', 'c2', 'c3', 'c1', 'b3', 'b1', 'b2', 'b3'],
-    ['e2', 'e1', 'e3', 'e2', 'g2', 'g1', 'g3', 'd2', 'd1'],
+  // The prints on the table: image, aspect, then the hand-laid spot on a wide screen and on a
+  // tall one (centre x, centre y as fractions of the screen, width as a fraction of its width,
+  // rotation in degrees). The select lies square; the rest were dropped there.
+  const PRINTS = [
+    { src: null, ar: 3 / 2, d: [0.58, 0.42, 0.27, 0], m: [0.5, 0.37, 0.64, 0] },
+    { src: 'img/work/four-am.webp', ar: 3 / 4, d: [0.16, 0.25, 0.15, -6], m: [0.18, 0.14, 0.36, -7] },
+    { src: 'img/work/fares.webp', ar: 3 / 4, d: [0.34, 0.2, 0.13, 4], m: [0.16, 0.6, 0.32, 5] },
+    { src: 'img/work/rust.webp', ar: 3 / 4, d: [0.86, 0.3, 0.15, 5], m: [0.82, 0.15, 0.34, 6] },
+    { src: 'img/work/sisters.webp', ar: 3 / 4, d: [0.04, 0.68, 0.14, 8], m: [0.22, 0.88, 0.34, -4] },
+    { src: 'img/work/between-sets.webp', ar: 3 / 4, d: [0.44, 0.8, 0.13, -4], m: [0.5, 0.62, 0.3, -3] },
+    { src: 'img/work/eleventh-round.webp', ar: 3 / 4, d: [0.66, 0.82, 0.13, 3], m: [0.84, 0.6, 0.32, -5] },
+    { src: 'img/studio.webp', ar: 3 / 2, d: [0.88, 0.74, 0.21, -3], m: [0.76, 0.86, 0.5, 3] },
   ];
-  // Small hand-laid offsets so the sheet doesn't look generated. The select's strip stays square.
-  const STRIP_ROT = [0.5, -0.35, 0.25, 0, -0.45, 0.3, -0.2];
-  const STRIP_DX = [-0.2, 0.35, -0.5, 0, 0.25, -0.3, 0.45]; // in frame widths
+  const BORDER = 0.045; // white print border, as a fraction of the print's width
 
   const hero = document.getElementById('hero');
   if (hero) {
     const pin = hero.querySelector('.hero__pin');
     const table = hero.querySelector('.hero__table');
-    const sheet = hero.querySelector('.sheet');
+    const tray = hero.querySelector('.prints');
     const pencil = hero.querySelector('.pencil');
     const pencilPath = pencil.querySelector('path');
     const note = hero.querySelector('.pencil__note');
     const dim = hero.querySelector('.hero__dim');
     const inner = hero.querySelector('.print__inner');
-    const neg = hero.querySelector('.print__neg');
-    const paper = hero.querySelector('.print__paper');
     const scrim = hero.querySelector('.print__scrim');
     const card = hero.querySelector('.card');
     const copy = hero.querySelector('.hero__copy');
@@ -141,33 +137,22 @@
     const hudL = hero.querySelector('[data-hud="left"]');
     const hudR = hero.querySelector('[data-hud="right"]');
 
-    // Build the sheet.
-    let select = null;
-    const frag = document.createDocumentFragment();
-    STRIPS.forEach((row, i) => {
-      const strip = document.createElement('div');
-      strip.className = 'strip';
-      strip.style.setProperty('--r', `${STRIP_ROT[i]}deg`);
-      strip.style.setProperty('--dx', `calc(var(--fw) * ${STRIP_DX[i]})`);
-      row.forEach((key, j) => {
-        const n = ((i * 9 + j - 18 + 36) % 36) + 1; // the select lands on 14
-        const cell = document.createElement('div');
-        cell.className = 'frame';
-        cell.dataset.edge = `▸ ${n}A      ${n}`;
+    // Lay the prints out.
+    const els = PRINTS.map((pr, i) => {
+      const el = document.createElement('div');
+      el.className = pr.src ? 'tprint' : 'tprint tprint--select';
+      el.style.setProperty('--i', String(i));
+      if (pr.src) {
         const img = document.createElement('img');
         img.alt = '';
         img.decoding = 'async';
-        img.src = key === 'S' ? 'img/hero-neg-d.webp' : `img/sheet/${key}.webp`;
-        cell.appendChild(img);
-        if (key === 'S') {
-          cell.classList.add('frame--select');
-          select = cell;
-        }
-        strip.appendChild(cell);
-      });
-      frag.appendChild(strip);
+        img.src = pr.src;
+        el.appendChild(img);
+      }
+      tray.appendChild(el);
+      return el;
     });
-    sheet.appendChild(frag);
+    const select = els[0];
 
     // Layout, measured on load and on resize.
     const L = { W: 0, H: 0, R: null, s0: 1, win: null, portrait: false };
@@ -175,19 +160,23 @@
       const W = pin.clientWidth;
       const H = pin.clientHeight;
       const portrait = W / H < 1;
-      // Centre the select where the eye already is: a little right of centre on a wide screen.
-      const cx = portrait ? 0.5 : 0.58;
-      const cy = portrait ? 0.34 : 0.4;
-      sheet.style.transform = 'none';
-      table.style.transform = 'none';
-      const sr = sheet.getBoundingClientRect();
-      const fr = select.getBoundingClientRect();
-      const tx = W * cx - (fr.left - sr.left + fr.width / 2);
-      const ty = H * cy - (fr.top - sr.top + fr.height / 2);
-      sheet.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
-
-      // The sheet sits at the pin's top-left, so this is the select's rect inside the pin.
-      const R = { x: tx + (fr.left - sr.left), y: ty + (fr.top - sr.top), w: fr.width, h: fr.height };
+      let R = null;
+      PRINTS.forEach((pr, i) => {
+        const [x, y, w, r] = portrait ? pr.m : pr.d;
+        const width = w * W;
+        const b = width * BORDER;
+        const height = (width - 2 * b) / pr.ar + 2 * b;
+        Object.assign(els[i].style, {
+          left: `${x * W}px`,
+          top: `${y * H}px`,
+          width: `${width}px`,
+          height: `${height}px`,
+          padding: `${b}px`,
+        });
+        els[i].style.setProperty('--r', `${r}deg`);
+        // The select lies square, so its picture is a plain rectangle inside the pin.
+        if (i === 0) R = { x: x * W - width / 2 + b, y: y * H - height / 2 + b, w: width - 2 * b, h: height - 2 * b };
+      });
 
       // The print layer is full-screen at scale 1. At the start it is scaled down uniformly and
       // clipped to a 3:2 window over the sitter (fx, fy), so the picture never changes its crop.
@@ -200,9 +189,9 @@
       const wy = clamp(fy * H - wh / 2, 0, H - wh);
       Object.assign(L, { W, H, R, s0, win: { x: wx, y: wy, w: ww, h: wh }, portrait });
 
-      // Grease pencil around the frame; the note above and to the right of it.
-      const px = R.w * 0.24;
-      const py = R.h * 0.3;
+      // Grease pencil around the print; the note above and to the right of it.
+      const px = R.w * 0.2;
+      const py = R.h * 0.26;
       Object.assign(pencil.style, {
         left: `${R.x - px}px`,
         top: `${R.y - py}px`,
@@ -210,7 +199,8 @@
         height: `${R.h + py * 2}px`,
       });
       const noteW = note.offsetWidth;
-      const nx = Math.min(R.x + R.w * (portrait ? 0.55 : 0.92), W - noteW - 12);
+      // On a tall screen the only clear table is the gap straight above the select.
+      const nx = portrait ? R.x + R.w / 2 - noteW / 2 : Math.min(R.x + R.w * 0.92, W - noteW - 12);
       const ny = R.y - py - note.offsetHeight * (portrait ? 0.9 : 0.55);
       note.style.left = `${nx}px`;
       note.style.top = `${ny}px`;
@@ -218,21 +208,15 @@
     }
 
     let step = -1;
-    function setHud(i, devSeconds) {
-      if (i === 2) {
-        const s = Math.round(devSeconds);
-        hudR.textContent = `Dev ${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')} / 01:30`;
-      }
+    function setHud(i) {
       if (i === step) return;
       step = i;
       const states = [
-        ['Light table · Roll 214', 'Frame 14A'],
-        ['Under the enlarger', 'Exposure 8 s · f/8'],
-        ['In the developer', null],
-        ['Frame 14A · the select', 'Fibre print · 8×10'],
+        ['Light table · 8 prints', 'Print 14A'],
+        ['Print 14A · the select', 'Fibre print · 8×10'],
       ];
       hudL.textContent = states[i][0];
-      if (states[i][1]) hudR.textContent = states[i][1];
+      hudR.textContent = states[i][1];
     }
 
     function render(p) {
@@ -249,12 +233,13 @@
       const draw = easeOutCubic(range(p, ...BEATS.pencil));
       const out = range(p, ...BEATS.pencilOut);
       pencilPath.style.strokeDashoffset = String(1 - draw);
-      pencil.style.opacity = String(1 - out);
+      pencil.style.opacity = String(draw > 0 ? 1 - out : 0); // hide the pen's round cap until it moves
       const nIn = easeOutCubic(range(p, ...BEATS.note));
       note.style.opacity = String(nIn * (1 - out));
       note.style.transform = `translate3d(${(1 - nIn) * -10}px, 0, 0) rotate(-7deg)`;
 
-      // The lift
+      // The lift: the white border falls away and the photograph grows to the screen's edges.
+      select.style.opacity = String(1 - range(p, ...BEATS.border));
       const e = smoothstep(range(p, ...BEATS.lift));
       const s = lerp(s0, 1, e);
       const lx = lerp(win.x, 0, e);
@@ -270,32 +255,21 @@
       const dk = easeInOutCubic(range(p, ...BEATS.dim));
       dim.style.opacity = String(dk * 0.92);
       // Readouts and nav switch to paper once the table has gone more than half dark.
-
-
-      // Enlarger, then developer
-      const n = range(p, ...BEATS.neg);
-      const d = range(p, ...BEATS.dev);
-      neg.style.opacity = String(1 - n);
-      // The print comes up shadows-first: white paper thins out over the image.
-      paper.style.opacity = String(n >= 1 ? 1 - easeInOutCubic(d) : n);
-      // …except while the screen is mostly blank white paper.
-      const paperOp = n >= 1 ? 1 - easeInOutCubic(d) : n;
-      const dark = dk > 0.5 && !(paperOp > 0.5 && e > 0.85);
+      const dark = dk > 0.5;
       if (dark === heroOnPaper) {
         heroOnPaper = !dark;
         hero.classList.toggle('is-dark', dark);
       }
-      scrim.style.opacity = String(range(p, 0.64, 0.84));
+      scrim.style.opacity = String(range(p, 0.5, 0.72));
 
       // Headline
       const t = easeOutCubic(range(p, ...BEATS.copy));
       copy.style.opacity = String(t);
       copy.style.visibility = t > 0 ? 'visible' : 'hidden';
       copy.style.transform = `translate3d(0, ${(1 - t) * 3}vh, 0)`;
-      caption.style.opacity = String(range(p, 0.8, 0.92) * 0.9);
+      caption.style.opacity = String(range(p, 0.72, 0.86) * 0.9);
 
-      const i = p < 0.2 ? 0 : p < 0.5 ? 1 : p < 0.76 ? 2 : 3;
-      setHud(i, d * 90);
+      setHud(p < 0.5 ? 0 : 1);
     }
 
     const invalidate = drive(hero, render);

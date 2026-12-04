@@ -11,7 +11,6 @@
   --muted: rgb(236 231 222 / 0.62);
   --line: rgb(236 231 222 / 0.12);
   --accent: #d9442d;       /* grease pencil */
-  --film: #b4652d;         /* colour-negative base */
 
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-serif: 'Instrument Serif', 'Times New Roman', serif;
@@ -106,65 +105,40 @@ ol, ul { list-style: none; padding: 0; }
    HERO: the light table
    ───────────────────────────────────────────────────────────── */
 .hero { height: 100svh; }
-.js .hero { height: 460svh; }
+.js .hero { height: 380svh; }
 .hero__pin {
   background: radial-gradient(ellipse 70% 80% at 56% 42%, var(--paper-hi) 0%, var(--paper) 48%, #ddd4c5 100%);
   color: var(--ink);
 }
 .hero__table { position: absolute; inset: 0; transform-origin: 50% 50%; will-change: transform; }
 
-/* Film strips. Sizes all derive from the frame width. */
-.sheet {
-  --fw: clamp(160px, 15.5vw, 310px);
-  --fh: calc(var(--fw) * 2 / 3);
-  --gap: calc(var(--fw) * 0.05);
-  --reb: calc(var(--fh) * 0.24);
+/* Prints on the table. JS sets each one's place, size, border and --r rotation. */
+.prints { position: absolute; inset: 0; }
+.tprint {
   position: absolute; left: 0; top: 0;
-  display: flex; flex-direction: column; gap: calc(var(--fh) * 0.42);
-  will-change: transform;
+  background: #fbfaf6; border-radius: 2px;
+  box-shadow: 0 1px 1px rgb(60 40 20 / 0.16), 0 3px 8px rgb(60 40 20 / 0.12), 0 22px 40px -18px rgb(60 40 20 / 0.5);
+  transform: translate(-50%, -50%) rotate(var(--r, 0deg));
 }
-@media (max-aspect-ratio: 1/1) { .sheet { --fw: clamp(130px, 38vw, 220px); } }
-.strip {
-  position: relative; display: flex; gap: var(--gap);
-  padding: var(--reb) var(--gap);
-  background: linear-gradient(180deg, #a85a26, var(--film) 20%, #bd6e33 50%, var(--film) 80%, #a85a26);
-  box-shadow: 0 1px 2px rgb(60 30 10 / 0.25), 0 10px 24px -14px rgb(60 30 10 / 0.45);
-  transform: translate3d(var(--dx, 0), 0, 0) rotate(var(--r, 0deg));
-}
-/* Sprocket holes, top and bottom: light from the table shows through them. */
-.strip::before, .strip::after {
-  content: ''; position: absolute; left: 0; right: 0;
-  height: calc(var(--fh) * 0.085);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='14'%3E%3Crect x='4' y='0' width='11' height='14' rx='2.5' fill='%23f6f1e8'/%3E%3C/svg%3E");
-  background-size: calc(var(--fh) * 0.15) 100%;
-  background-repeat: repeat-x;
-}
-.strip::before { top: calc(var(--fh) * 0.035); }
-.strip::after { bottom: calc(var(--fh) * 0.035); }
-.frame {
-  position: relative; flex: none; width: var(--fw); height: var(--fh);
-  background: #7a3f18;
-}
-.frame img { width: 100%; height: 100%; object-fit: cover; }
-.frame::after { /* edge print in the lower rebate */
-  content: attr(data-edge);
-  position: absolute; left: 4%; top: calc(100% + var(--fh) * 0.012);
-  font-family: var(--font-mono); font-size: max(7px, calc(var(--fh) * 0.065)); line-height: 1;
-  letter-spacing: 0.08em; color: #ffd9a8; opacity: 0.7; white-space: pre;
-}
-.hero.is-ready .frame--select img { visibility: hidden; }
+.tprint img { width: 100%; height: 100%; object-fit: cover; }
+.tprint--select { z-index: 1; }
+/* The others are dropped onto the table on arrival; the select is already there. */
+.js .tprint:not(.tprint--select) { animation: drop 0.9s var(--ease-out) both; animation-delay: calc(0.15s + var(--i) * 80ms); }
+@keyframes drop { from { opacity: 0; translate: 0 -28px; } }
+@media (prefers-reduced-motion: reduce) { .js .tprint { animation: none; } }
 
 /* Grease-pencil circle and note. JS places them around the select. */
 .pencil {
   position: absolute; left: 0; top: 0; width: 10px; height: 10px; overflow: visible;
   stroke: var(--accent); stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round;
   stroke-dasharray: 1 1; stroke-dashoffset: 1;
+  z-index: 2; opacity: 0;
 }
 .pencil__note {
   position: absolute; left: 0; top: 0;
   font-family: var(--font-hand); font-weight: 600; color: var(--accent);
   font-size: clamp(1.7rem, 2.3vw, 2.6rem); line-height: 1; white-space: nowrap;
-  opacity: 0;
+  opacity: 0; z-index: 2;
 }
 .hero__dim { position: absolute; inset: 0; background: var(--ink); opacity: 0; }
 /* The table's top edge: keeps the nav and readouts on clear light. */
@@ -173,7 +147,7 @@ ol, ul { list-style: none; padding: 0; }
   background: linear-gradient(180deg, var(--paper) 0%, var(--paper) 45%, rgb(239 233 223 / 0));
 }
 
-/* The print: one layer that starts as the select's negative and ends full bleed. */
+/* The print: one layer that starts as the select on the table and ends full bleed. */
 .print { position: absolute; inset: 0; pointer-events: none; }
 .js .print { visibility: hidden; }
 .hero.is-ready .print { visibility: visible; }
@@ -181,16 +155,13 @@ ol, ul { list-style: none; padding: 0; }
   position: absolute; left: 0; top: 0; width: 100%; height: 100%;
   transform-origin: 0 0; will-change: transform, clip-path; overflow: hidden;
 }
-.print__inner img, .print__paper, .print__scrim { position: absolute; inset: 0; width: 100%; height: 100%; }
+.print__inner img, .print__scrim { position: absolute; inset: 0; width: 100%; height: 100%; }
 .print__inner img { object-fit: cover; }
-.print__paper { background: #ebe4d7; opacity: 0; }
-.print__neg { opacity: 0; }
 .print__scrim { background: linear-gradient(180deg, rgb(12 12 14 / 0.4) 0%, rgb(12 12 14 / 0) 22%, rgb(12 12 14 / 0) 46%, rgb(12 12 14 / 0.78) 100%); }
 @media (min-aspect-ratio: 1/1) {
   .print__scrim { background: linear-gradient(180deg, rgb(12 12 14 / 0.35) 0%, rgb(12 12 14 / 0) 20%), linear-gradient(90deg, rgb(12 12 14 / 0.7) 0%, rgb(12 12 14 / 0.2) 45%, rgb(12 12 14 / 0) 60%); }
 }
-.js .print__neg { opacity: 1; }
-.js .print__paper, .js .print__scrim { opacity: 0; }
+.js .print__scrim { opacity: 0; }
 
 /* Readouts */
 .hud {
