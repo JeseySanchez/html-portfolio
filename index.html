@@ -7,67 +7,97 @@
   <meta name="description" content="One sentence about what you photograph and what you're available for.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300..700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <a class="skip" href="#work">Skip to the photographs</a>
+  <a class="skip" href="#work">Skip to the work</a>
 
-  <header class="top">
-    <a class="top__name" href="#top">Jesey</a>
+  <header class="head" data-head>
+    <a class="head__name" href="#top">Jesey</a>
     <nav aria-label="Main">
-      <ul class="top__links">
+      <ul class="head__links">
         <li><a href="#work">Work</a></li>
         <li><a href="#about">About</a></li>
-        <li><a href="#contact">Contact</a></li>
+        <li><a href="#services">Services</a></li>
+        <li><a href="#contact" class="head__cta">Book a shoot</a></li>
       </ul>
     </nav>
   </header>
 
   <main id="top">
-    <section class="intro" aria-labelledby="intro-title">
-      <h1 id="intro-title" class="intro__name">Jesey</h1>
-      <div class="intro__row">
-        <p class="intro__lead" data-placeholder>A line or two on what you photograph and the work you take on.</p>
-        <div class="filter" role="group" aria-label="Which frames to show">
-          <button type="button" class="filter__btn" data-filter="all" aria-pressed="true">All <span data-count="all"></span></button>
-          <button type="button" class="filter__btn" data-filter="circled" aria-pressed="false">Circled <span data-count="circled"></span></button>
+    <!-- Opening slideshow: filled from HERO in js/main.js -->
+    <section class="hero" aria-label="Featured photographs" data-hero>
+      <div class="hero__slides" data-slides></div>
+      <div class="hero__shade" aria-hidden="true"></div>
+      <div class="hero__text">
+        <h1 class="hero__name"><span>Jesey</span></h1>
+        <p class="hero__role" data-placeholder>Photographer. Editorial, commercial and fine-art work.</p>
+      </div>
+      <div class="hero__meta">
+        <p class="hero__caption" aria-live="polite" data-hero-caption></p>
+        <div class="hero__controls">
+          <button type="button" data-hero-prev aria-label="Previous photograph">Prev</button>
+          <span class="hero__count" data-hero-count></span>
+          <button type="button" data-hero-next aria-label="Next photograph">Next</button>
         </div>
+        <div class="hero__progress" aria-hidden="true"><span data-hero-bar></span></div>
       </div>
     </section>
 
-    <section id="work" class="work" aria-label="Work">
-      <div class="sheet" data-sheet></div>
-      <p class="work__hint">
-        <span class="hint--fine">Move over the sheet to look through the loupe. Select a frame to see it full size.</span>
-        <span class="hint--coarse">Swipe along each strip. Tap a frame to see it full size.</span>
-      </p>
-      <noscript><p class="work__hint">Turn on JavaScript to see the photographs.</p></noscript>
+    <section id="work" class="work" aria-labelledby="work-title">
+      <div class="work__head">
+        <h2 id="work-title" class="title">Selected work</h2>
+        <div class="tabs" role="group" aria-label="Filter by series" data-tabs></div>
+      </div>
+      <ul class="grid" data-grid></ul>
     </section>
 
     <section id="about" class="about" aria-labelledby="about-title">
       <img data-placeholder class="about__portrait" src="images/portrait.jpg" width="1050" height="1400" alt="Portrait of Jesey" loading="lazy">
       <div class="about__text">
-        <h2 id="about-title" class="section-title">About</h2>
-        <p data-placeholder>What you photograph and why. A couple of sentences in your own voice.</p>
-        <p data-placeholder>How you work: film or digital, where you’re based, what you shoot for clients.</p>
-        <p data-placeholder>Clients, publications or shows, if you’d like to name them.</p>
+        <h2 id="about-title" class="title">About</h2>
+        <p class="about__lead" data-placeholder>One or two sentences on what you photograph and why, in your own voice.</p>
+        <p data-placeholder>How you work: where you're based, whether you travel, film or digital, what clients can expect from a shoot.</p>
+        <dl class="facts">
+          <div><dt>Based in</dt><dd data-placeholder>City, Country</dd></div>
+          <div><dt>Clients</dt><dd data-placeholder>Client one, Client two, Client three</dd></div>
+          <div><dt>Published in</dt><dd data-placeholder>Publication one, Publication two</dd></div>
+        </dl>
       </div>
     </section>
 
+    <section id="services" class="services" aria-labelledby="services-title">
+      <h2 id="services-title" class="title">Services</h2>
+      <ul class="services__list">
+        <li>
+          <h3 data-placeholder>Editorial</h3>
+          <p data-placeholder>Portraits and stories for magazines and publications. Say what's included and how long it takes.</p>
+        </li>
+        <li>
+          <h3 data-placeholder>Commercial</h3>
+          <p data-placeholder>Campaigns, brands, interiors and products. Describe usage, turnaround and how quotes work.</p>
+        </li>
+        <li>
+          <h3 data-placeholder>Prints</h3>
+          <p data-placeholder>Sizes, paper and editions available, and how to order one.</p>
+        </li>
+      </ul>
+    </section>
+
     <section id="contact" class="contact" aria-labelledby="contact-title">
-      <h2 id="contact-title" class="section-title">Contact</h2>
-      <p class="contact__lead">For commissions, prints or just to talk about a picture, write to me.</p>
+      <h2 id="contact-title" class="title">Let’s work together</h2>
+      <p class="contact__lead" data-placeholder>Tell me about the project, the dates and where it is. I reply within two working days.</p>
       <a class="contact__mail" data-placeholder href="mailto:you@yourdomain.com">you@yourdomain.com</a>
       <ul class="contact__more">
         <li><a data-placeholder href="https://instagram.com/yourhandle" rel="noopener">Instagram</a></li>
-        <li data-placeholder>Print sizes, paper and edition details</li>
+        <li data-placeholder>+00 000 000 000</li>
       </ul>
     </section>
   </main>
 
   <footer class="foot">
-    <p>© 2026 Jesey. All photographs are mine; please ask before using them.</p>
+    <p>© 2026 Jesey. All rights reserved.</p>
     <a href="#top">Back to top</a>
   </footer>
 
@@ -84,13 +114,6 @@
       </div>
     </div>
   </dialog>
-
-  <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
-    <filter id="wax" x="-10%" y="-10%" width="120%" height="120%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4" result="n"/>
-      <feDisplacementMap in="SourceGraphic" in2="n" scale="1.6"/>
-    </filter>
-  </svg>
 
   <script src="js/main.js" defer></script>
 </body>
