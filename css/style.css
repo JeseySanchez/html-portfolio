@@ -70,6 +70,14 @@ button {
 }
 .skip:focus { top: 12px; }
 
+/* Placeholder content: dashed red underline until it's replaced.
+   Remove data-placeholder from each element as you fill it in. */
+body [data-placeholder] {
+  text-decoration: underline dashed var(--grease) 1.5px;
+  text-underline-offset: .25em;
+}
+img[data-placeholder] { outline: 2px dashed var(--grease); outline-offset: 6px; }
+
 /* ---------- Top bar ---------- */
 
 .top {

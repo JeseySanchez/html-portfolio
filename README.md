@@ -10,13 +10,16 @@ A one-page portfolio laid out like a contact sheet on a light table.
 
 Reduced-motion settings are respected. On phones each strip scrolls sideways like film.
 
-## Add your photographs
+## Fill in the placeholders
 
-The images in `images/` are generated stand-ins. Replace them with your own:
+Placeholder text and images have a dashed red underline or outline on the page. In the code they carry a `data-placeholder` attribute (or `placeholder: true` in `js/main.js`). Remove that marker as you replace each one, so you can tell at a glance what's left.
 
-1. Put your photos in `images/`. Landscape 3:2 works best, about 1400px on the long side.
-2. Edit the `ROLLS` list at the top of `js/main.js`. Each roll is one strip; each frame has `src`, `title`, `place`, and optionally `circled: true`.
-3. Replace `images/portrait.jpg`, the email address and the Instagram link in `index.html`.
+- [ ] **Photos:** the images in `images/` are generated stand-ins. Add yours (landscape 3:2 works best, about 1400px on the long side) and point the `src` entries in `ROLLS` at the top of `js/main.js` to them.
+- [ ] **Series:** in `ROLLS`, set each roll's `title` and `year`, and each photo's `title` and `place`. Set `circled: true` on your picks. Add or remove rolls and frames as you need.
+- [ ] **Intro line** under your name (`index.html`, `.intro__lead`), plus the matching `<meta name="description">`.
+- [ ] **About:** the three paragraphs and `images/portrait.jpg`.
+- [ ] **Contact:** the email address (both the `href` and the text), the Instagram link and the print details.
+- [ ] **Name:** "Jesey" appears in the title, top bar, hero, portrait alt text and footer. Change it if you'd rather use your full name.
 
 ## Run it
 

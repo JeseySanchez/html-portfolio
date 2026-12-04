@@ -4,50 +4,53 @@
    - title / place: shown in the full-size view
    - circled: true puts a grease-pencil circle round it (your picks)
    - firstFrame: the edge-print number of the strip's first frame
+   - placeholder: true underlines the roll's text in red so it's easy to
+     spot; delete it once you've filled the roll in
+   Everything below is placeholder: swap in your own photos and words.
 ------------------------------------------------------------------- */
 const ROLLS = [
   {
-    title: "Low tide", year: 2025, firstFrame: 13,
+    title: "Series one", year: "Year", firstFrame: 13, placeholder: true,
     frames: [
-      { src: "images/tide-1.jpg", title: "First light, outgoing tide", place: "Pacifica" },
-      { src: "images/tide-2.jpg", title: "One post", place: "Pacifica", circled: true },
-      { src: "images/tide-3.jpg", title: "Green water", place: "Point Reyes" },
-      { src: "images/tide-4.jpg", title: "Sun on the shelf", place: "Point Reyes" },
-      { src: "images/tide-5.jpg", title: "Marker", place: "Bolinas", circled: true },
-      { src: "images/tide-6.jpg", title: "Glare", place: "Bolinas" },
+      { src: "images/tide-1.jpg", title: "Photo title", place: "Place" },
+      { src: "images/tide-2.jpg", title: "Photo title", place: "Place", circled: true },
+      { src: "images/tide-3.jpg", title: "Photo title", place: "Place" },
+      { src: "images/tide-4.jpg", title: "Photo title", place: "Place" },
+      { src: "images/tide-5.jpg", title: "Photo title", place: "Place", circled: true },
+      { src: "images/tide-6.jpg", title: "Photo title", place: "Place" },
     ],
   },
   {
-    title: "Salt", year: 2024, firstFrame: 4,
+    title: "Series two", year: "Year", firstFrame: 4, placeholder: true,
     frames: [
-      { src: "images/salt-1.jpg", title: "Flat, morning", place: "Bonneville" },
-      { src: "images/salt-2.jpg", title: "Pink crust", place: "Bonneville" },
-      { src: "images/salt-3.jpg", title: "Drift lines", place: "Badwater", circled: true },
-      { src: "images/salt-4.jpg", title: "Heat", place: "Badwater" },
-      { src: "images/salt-5.jpg", title: "No horizon", place: "Badwater" },
-      { src: "images/salt-6.jpg", title: "Late, still warm", place: "Bonneville", circled: true },
+      { src: "images/salt-1.jpg", title: "Photo title", place: "Place" },
+      { src: "images/salt-2.jpg", title: "Photo title", place: "Place" },
+      { src: "images/salt-3.jpg", title: "Photo title", place: "Place", circled: true },
+      { src: "images/salt-4.jpg", title: "Photo title", place: "Place" },
+      { src: "images/salt-5.jpg", title: "Photo title", place: "Place" },
+      { src: "images/salt-6.jpg", title: "Photo title", place: "Place", circled: true },
     ],
   },
   {
-    title: "One window", year: 2025, firstFrame: 22,
+    title: "Series three", year: "Year", firstFrame: 22, placeholder: true,
     frames: [
-      { src: "images/room-1.jpg", title: "Room with a chair", place: "Oakland" },
-      { src: "images/room-2.jpg", title: "Noon", place: "Oakland", circled: true },
-      { src: "images/room-3.jpg", title: "Tall window", place: "Lisbon" },
-      { src: "images/room-4.jpg", title: "Afternoon on the floor", place: "Lisbon" },
-      { src: "images/room-5.jpg", title: "Small window", place: "Mexico City" },
-      { src: "images/room-6.jpg", title: "Before the movers", place: "Mexico City", circled: true },
+      { src: "images/room-1.jpg", title: "Photo title", place: "Place" },
+      { src: "images/room-2.jpg", title: "Photo title", place: "Place", circled: true },
+      { src: "images/room-3.jpg", title: "Photo title", place: "Place" },
+      { src: "images/room-4.jpg", title: "Photo title", place: "Place" },
+      { src: "images/room-5.jpg", title: "Photo title", place: "Place" },
+      { src: "images/room-6.jpg", title: "Photo title", place: "Place", circled: true },
     ],
   },
   {
-    title: "After hours", year: 2026, firstFrame: 30,
+    title: "Series four", year: "Year", firstFrame: 30, placeholder: true,
     frames: [
-      { src: "images/night-1.jpg", title: "Mission Street, closing", place: "San Francisco", circled: true },
-      { src: "images/night-2.jpg", title: "Out of focus on purpose", place: "San Francisco" },
-      { src: "images/night-3.jpg", title: "Bus window", place: "Los Angeles" },
-      { src: "images/night-4.jpg", title: "Sodium", place: "Los Angeles" },
-      { src: "images/night-5.jpg", title: "Last train", place: "Tokyo", circled: true },
-      { src: "images/night-6.jpg", title: "Rain coming", place: "Tokyo" },
+      { src: "images/night-1.jpg", title: "Photo title", place: "Place", circled: true },
+      { src: "images/night-2.jpg", title: "Photo title", place: "Place" },
+      { src: "images/night-3.jpg", title: "Photo title", place: "Place" },
+      { src: "images/night-4.jpg", title: "Photo title", place: "Place" },
+      { src: "images/night-5.jpg", title: "Photo title", place: "Place", circled: true },
+      { src: "images/night-6.jpg", title: "Photo title", place: "Place" },
     ],
   },
 ];
@@ -138,7 +141,7 @@ function buildSheet() {
     });
 
     const bottom = el("div", { class: "edge edge--bottom", "aria-hidden": "true" },
-      el("span", { class: "edge__title" }, roll.title.toUpperCase()),
+      el("span", { class: "edge__title", ...(roll.placeholder && { "data-placeholder": "" }) }, roll.title.toUpperCase()),
       el("span", {}, String(roll.year)),
       el("span", {}, `${roll.frames.length} frames`),
     );
@@ -266,6 +269,7 @@ const viewer = (() => {
     img.alt = `${f.title}, ${f.place}`;
     cap.innerHTML = "";
     cap.append(el("b", {}, f.title), `${f.place}, ${f.roll.year}`, el("span", { class: "num" }, `${f.roll.title}, frame ${f.num}`));
+    cap.toggleAttribute("data-placeholder", !!f.roll.placeholder);
   }
 
   // FLIP: animate from the thumbnail's box to the full-size box
