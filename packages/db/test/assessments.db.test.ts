@@ -99,8 +99,8 @@ describe('assessments', () => {
     expect((await asSystem(db, (tx) => assessments.startAttempt(tx, alice, id))).id).toBe(attempt.id);
 
     const response = { attemptId: attempt.id, questionId: q1!.id, userId: alice, answer: { choice: 2 }, isCorrect: true, score: 1, grader: 'auto' as const, feedback: null, rubricResults: null, model: null, latencyMs: 3 };
-    expect(await asSystem(db, (tx) => assessments.insertResponse(tx, response))).toBe(true);
-    expect(await asSystem(db, (tx) => assessments.insertResponse(tx, { ...response, isCorrect: false, score: 0 }))).toBe(false);
+    expect(await asSystem(db, (tx) => assessments.insertResponse(tx, response))).toMatchObject({ id: expect.any(String) });
+    expect(await asSystem(db, (tx) => assessments.insertResponse(tx, { ...response, isCorrect: false, score: 0 }))).toBeNull();
     await asSystem(db, (tx) => assessments.completeAttempt(tx, attempt.id, { score: 0.5, correctCount: 1 }));
     expect((await asUser(db, alice, (tx) => assessments.getAttempt(tx, attempt.id)))?.status).toBe('completed');
     // A new attempt can start once the last one is complete.

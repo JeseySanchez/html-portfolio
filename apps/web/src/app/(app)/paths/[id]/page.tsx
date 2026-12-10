@@ -1,4 +1,4 @@
-import { assessmentsService, curriculumService, lessonsService, ServiceError } from '@lumen/core';
+import { assessmentsService, curriculumService, learnerService, lessonsService, ServiceError } from '@lumen/core';
 import { levelName } from '@lumen/core/domain';
 import { Badge, Button } from '@lumen/ui';
 import { CircleCheck } from 'lucide-react';
@@ -6,6 +6,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { QuizSection } from '@/components/assessments/quiz-section';
+import { UnderstandingSummary } from '@/components/learner/understanding';
 import { AcceptPathButton, ItemControls, PathTextEditor, RemovePathButton } from '@/components/paths/draft-controls';
 import { LESSON_KIND_LABEL, plural } from '@/lib/paths';
 import { formatMinutes } from '@/lib/time';
@@ -27,7 +28,8 @@ async function load(id: string) {
           ),
         )
       : null;
-  return { path, progress, tests, timeZone: profile.timezone };
+  const understanding = path.status === 'active' ? await learnerService.getPathUnderstanding(serviceContext(), user.id, path.id) : null;
+  return { path, progress, tests, understanding, timeZone: profile.timezone };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -36,7 +38,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function PathPage({ params }: { params: Promise<{ id: string }> }) {
-  const { path, progress, tests, timeZone } = await load((await params).id);
+  const { path, progress, tests, understanding, timeZone } = await load((await params).id);
   const canGenerate = aiEnabled();
   const draft = path.status === 'draft';
   const lessonCount = path.modules.reduce((n, m) => n + m.lessons.length, 0);
@@ -117,9 +119,10 @@ export default async function PathPage({ params }: { params: Promise<{ id: strin
               <Link href={`/lessons/${progress.nextLessonId}`}>{progress.completedCount === 0 ? 'Start the first lesson' : 'Continue'}</Link>
             </Button>
           )}
-          <p className="mt-3 text-sm text-ink-muted">Reading a lesson isn’t the same as mastering it. Practice and quizzes come next.</p>
+          <p className="mt-3 text-sm text-ink-muted">Reading a lesson isn’t the same as mastering it. Quizzes show what has settled.</p>
         </section>
       )}
+      {understanding && <UnderstandingSummary view={understanding} />}
 
       {path.prerequisites.length > 0 && (
         <section aria-labelledby="before" className="mt-10">

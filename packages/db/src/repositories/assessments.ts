@@ -109,7 +109,7 @@ export async function listQuestions(db: Executor, assessmentId: string) {
 
 /** Answer key and explanation. System only (the columns are not granted to learners). */
 export async function getAnswerKey(db: Executor, questionId: string) {
-  return db.selectFrom('questions').select(['id', 'assessment_id', 'type', 'prompt', 'answer_key', 'explanation']).where('id', '=', questionId).executeTakeFirst();
+  return db.selectFrom('questions').select(['id', 'assessment_id', 'type', 'prompt', 'answer_key', 'explanation', 'difficulty']).where('id', '=', questionId).executeTakeFirst();
 }
 
 export async function getAnswerKeys(db: Executor, assessmentId: string) {
@@ -202,9 +202,9 @@ export async function insertResponse(db: Executor, r: NewResponse) {
       latency_ms: r.latencyMs,
     })
     .onConflict((oc) => oc.columns(['attempt_id', 'question_id']).doNothing())
-    .returning('id')
+    .returning(['id', 'created_at'])
     .executeTakeFirst();
-  return Boolean(row);
+  return row ?? null;
 }
 
 export async function completeAttempt(db: Executor, attemptId: string, result: { score: number; correctCount: number }) {

@@ -88,3 +88,11 @@ panel: full screen on phones, a 27rem right column on large screens with the pag
 - Review page: `/design/notes` and `/design/notes?view=list` (`&empty=1` for empty states), checked
   with axe in light and dark.
 
+## What you know (learner model)
+- A concept's state is a word ("Practising", "Proficient", "Mastered", "Needs review") beside four
+  small steps; the steps echo the word and are hidden from assistive tech. A drop uses the highlighter
+  colour, never red: it means "review", not "lost".
+- Each concept has one plain sentence saying why, and what it still needs, plus a link to its lesson.
+- The path page shows counts and a proportion bar; the full list is one click away.
+- Review page: `/design/understanding`, checked with axe in light and dark.
+

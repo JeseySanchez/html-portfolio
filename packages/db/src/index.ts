@@ -12,3 +12,4 @@ export * as lessons from './repositories/lessons';
 export * as tutor from './repositories/tutor';
 export * as assessments from './repositories/assessments';
 export * as notes from './repositories/notes';
+export * as learner from './repositories/learner';

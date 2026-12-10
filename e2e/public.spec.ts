@@ -44,7 +44,7 @@ test.describe('sign-in', () => {
 });
 
 test.describe('protected routes', () => {
-  for (const path of ['/home', '/goals', '/settings', '/onboarding', '/paths', '/paths/new', '/subjects', '/lessons/00000000-0000-4000-8000-000000000000', '/assessments/00000000-0000-4000-8000-000000000000', '/notes']) {
+  for (const path of ['/home', '/goals', '/settings', '/onboarding', '/paths', '/paths/new', '/subjects', '/lessons/00000000-0000-4000-8000-000000000000', '/assessments/00000000-0000-4000-8000-000000000000', '/notes', '/paths/00000000-0000-4000-8000-000000000000/understanding']) {
     test(`${path} redirects signed-out visitors to sign-in`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL(new RegExp(`/sign-in\\?next=${encodeURIComponent(path).replace('/', '%2F')}$`));

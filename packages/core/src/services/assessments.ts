@@ -22,6 +22,7 @@ import {
 export type { AssessmentScope };
 import { JobError, type JobHandler } from '../jobs/runner';
 import { assertAiAllowed, assertWithinBudget, modelFor } from './ai-usage';
+import { recordResponseEvidence } from './learner';
 import { ServiceError, validationError, type ServiceContext } from './context';
 
 export const ASSESSMENT_JOB = 'assessment.generate';
@@ -408,6 +409,18 @@ export async function answerQuestion(ctx: ServiceContext, userId: string, raw: R
       latencyMs: Date.now() - started,
     });
     if (!saved) throw new ServiceError('conflict', 'You have already answered this question.');
+    const owner = await assessments.getAssessment(tx, attempt.assessment_id);
+    await recordResponseEvidence(tx, {
+      userId,
+      responseId: saved.id,
+      questionId,
+      score: graded.score,
+      grader: graded.grader,
+      difficulty: question.difficulty,
+      pathId: owner!.path_id,
+      occurredAt: saved.created_at,
+      now: ctx.now(),
+    });
     const [questions, responses] = await Promise.all([assessments.listQuestions(tx, attempt.assessment_id), assessments.listResponses(tx, attemptId)]);
     const complete = responses.length >= questions.length;
     if (complete) {

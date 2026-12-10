@@ -3,7 +3,7 @@ import { AiError, type AiObserver, type StructuredRequest, type TextModel } from
 import { asSystem, createDb, curriculum, jobs, lessons, type Db } from '@lumen/db';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import type { z } from 'zod';
-import { assessmentsService, type ServiceContext } from '../src';
+import { assessmentsService, learnerService, type ServiceContext } from '../src';
 import { JOB_HANDLERS, runNextJob } from '../src/jobs';
 import type { AssessmentDraft } from '../src/domain';
 
@@ -218,6 +218,27 @@ describe('lesson quizzes', () => {
     expect(again.answers).toEqual({});
     expect(again.history).toHaveLength(1);
     expect((await assessmentsService.getScopeSummary(c, user, scope)).sets[0]).toMatchObject({ attempts: 1, bestScore: 0.7, inProgress: true });
+
+    // Every graded answer became evidence for the concepts it tests (F9, D-029).
+    const evidence = await db.selectFrom('mastery_evidence').selectAll().where('user_id', '=', user).where('concept_id', '=', conceptId).orderBy('occurred_at').execute();
+    const tested = before.questions.filter((q) => q.concepts.some((k) => k.id === conceptId)).length;
+    expect(evidence).toHaveLength(tested);
+    expect(evidence.every((e) => e.evidence_type === 'assessment' && e.source_type === 'response')).toBe(true);
+    const state = await db.selectFrom('learner_concept_states').selectAll().where('user_id', '=', user).where('concept_id', '=', conceptId).executeTakeFirstOrThrow();
+    expect(state.evidence_count).toBe(tested);
+    expect((state.explain as { summary: string }).summary).toMatch(/^(Practising|Proficient):/);
+
+    // A quick retake of the same question counts for a quarter.
+    const fullWeight = Number(evidence.find((e) => Number(e.outcome) === 1)!.weight);
+    await assessmentsService.answerQuestion(c, user, { attemptId: retake.attemptId, questionId: q1!.id, choice: String(correctIndex) });
+    const retaken = await db.selectFrom('mastery_evidence').select('weight').where('user_id', '=', user).orderBy('occurred_at', 'desc').executeTakeFirstOrThrow();
+    expect(Number(retaken.weight)).toBeCloseTo(fullWeight * 0.25, 3);
+
+    const understanding = await learnerService.getPathUnderstanding(c, user, before.path.id);
+    const mean = understanding.concepts.find((k) => k.id === conceptId)!;
+    expect(['practicing', 'proficient']).toContain(mean.state);
+    expect(mean.explain?.summary).toBeTruthy();
+    expect(understanding.counts[mean.state]).toBeGreaterThan(0);
   });
 
   it('repairs an invalid set once, and fails safely when it is still invalid', async () => {

@@ -80,7 +80,7 @@ Each milestone ends with: features verified end-to-end, tests green, responsive 
 ### Phase 2b: Minimal intelligence engine (completes the MVP)
 | ID | Deliverable |
 |---|---|
-| F9 | Evidence log, mastery estimation, state machine, explanations |
+| F9 | Evidence log, mastery estimation, state machine, explanations (built; D-029) |
 | F11 | Flashcards (AI + manual, Q/A + cloze), decks, FSRS review session |
 | F14 | Gap detection + Next Best Action with reasons |
 | F15 | Learning Home: Next Move, continue, due reviews, active paths, weekly time, streak (optional) |

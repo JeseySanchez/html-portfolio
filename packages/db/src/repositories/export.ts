@@ -43,6 +43,21 @@ export async function collectUserData(db: Executor, userId: string) {
       .orderBy('created_at')
       .execute(),
   ]);
+  const [evidence, conceptStates] = await Promise.all([
+    db
+      .selectFrom('mastery_evidence')
+      .innerJoin('concepts', 'concepts.id', 'mastery_evidence.concept_id')
+      .select(['mastery_evidence.concept_id', 'concepts.name as concept_name', 'evidence_type', 'outcome', 'weight', 'source_type', 'source_id', 'path_id', 'occurred_at'])
+      .where('mastery_evidence.user_id', '=', userId)
+      .orderBy('occurred_at')
+      .execute(),
+    db
+      .selectFrom('learner_concept_states')
+      .innerJoin('concepts', 'concepts.id', 'learner_concept_states.concept_id')
+      .select(['learner_concept_states.concept_id', 'concepts.name as concept_name', 'mastery', 'confidence', 'state', 'evidence_count', 'first_evidence_at', 'last_evidence_at', 'explain'])
+      .where('learner_concept_states.user_id', '=', userId)
+      .execute(),
+  ]);
   const [notes, bookmarks] = await Promise.all([
     db.selectFrom('notes').select(['id', 'lesson_id', 'path_id', 'body', 'quote', 'section_id', 'section_title', 'created_at', 'updated_at']).where('user_id', '=', userId).orderBy('created_at').execute(),
     db.selectFrom('bookmarks').select(['id', 'lesson_id', 'path_id', 'section_id', 'section_title', 'created_at', 'updated_at']).where('user_id', '=', userId).orderBy('created_at').execute(),
@@ -109,6 +124,7 @@ export async function collectUserData(db: Executor, userId: string) {
     })),
     notes,
     bookmarks,
+    learner_model: { concepts: conceptStates, evidence },
     tutor_conversations: conversations.map((c) => ({ ...c, messages: messages.filter((m) => m.conversation_id === c.id) })),
   };
 }
@@ -131,6 +147,8 @@ export const EXPORTED_USER_TABLES = [
   'responses',
   'notes',
   'bookmarks',
+  'mastery_evidence',
+  'learner_concept_states',
 ] as const;
 /** User-keyed tables deliberately excluded from export, with the reason. */
 export const NON_EXPORTED_USER_TABLES: Record<string, string> = {

@@ -219,3 +219,24 @@ Architecture Decision Records (lightweight). Status values: **Proposed** (awaiti
 - **Rendering:** note bodies use the same safe Markdown renderer as tutor answers (no raw HTML,
   KaTeX math).
 
+### D-029: The learner model is an evidence log plus a transparent estimate, written only by the server
+- **Status:** Accepted in F9. Implements AI_SYSTEM §6.2 as specified (recency-weighted, shrunk towards
+  a 0.3 prior; proficient at ≥ 0.70 with confidence ≥ 0.5; mastered at ≥ 0.85 with two kinds of
+  evidence and a successful recall ≥ 24 h after first evidence). Pure domain code
+  (`domain/mastery.ts`), so the estimate is deterministic and unit-tested.
+- **Evidence sources today:** quiz and test answers (`assessment`), one row per concept the question
+  tests, weighted by difficulty (0.8 / 1.0 / 1.2) and grader (AI-graded short answers × 0.8). A question
+  answered again within 24 h (a quick retake) counts × 0.25, so retaking the same quiz can't inflate
+  mastery. Flashcard reviews (`retrieval`) arrive with F11; until then no concept can reach "mastered",
+  which is intended (one kind of evidence isn't enough).
+- **Delayed recall:** a correct quiz answer counts as a recall as well as a flashcard review does.
+- **Writes:** evidence is written in the same transaction as the graded response, then the affected
+  concepts are re-estimated; both tables are server-written only (learners can read their own rows),
+  so mastery can't be claimed through the public REST API. Evidence is kept if its path is deleted
+  (path_id is cleared), as the audit trail behind the estimate; it is removed with the account.
+- **"Unseen" and "introduced"** have no stored rows; they are derived when read from lesson progress.
+- **Shown to the learner:** a "What you know" summary on the path page and a per-concept page with the
+  state and a one-sentence reason, including what is still missing. Drops show as "Needs review".
+- **Deferred:** tutor signals, gap detection and Next Best Action (F14), misconceptions (Phase 4), and
+  backfilling evidence from answers given before F9 (no production users yet).
+

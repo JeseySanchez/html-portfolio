@@ -11,3 +11,5 @@ export * as assessmentsService from './assessments';
 export type { AssessmentView, AssessmentScopeSummary, AssessmentScope } from './assessments';
 export * as notesService from './notes';
 export type { LessonNotesView, NotesListView } from './notes';
+export * as learnerService from './learner';
+export type { PathUnderstanding, ConceptUnderstanding } from './learner';

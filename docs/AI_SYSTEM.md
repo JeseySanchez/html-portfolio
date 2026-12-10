@@ -169,6 +169,9 @@ State machine:
 - Each update writes `explain` JSON (top contributing evidence, missing requirements) so the UI can say
   *"Proficient: strong quiz results; still needs a delayed recall check to count as mastered."*
 
+Implemented in F9 (`domain/mastery.ts`, D-029): quiz answers are weighted by difficulty and grader, a quick
+retake (same question within 24 h) counts × 0.25, and a correct quiz answer counts as a delayed recall.
+
 This is deliberately simple and transparent for the MVP. P4 will evaluate Bayesian Knowledge Tracing
 / IRT-based estimates offline against the evidence log before any switch (recorded as a decision).
 

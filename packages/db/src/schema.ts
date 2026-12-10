@@ -6,6 +6,8 @@ import type { ColumnType, Generated } from 'kysely';
  */
 type Timestamp = ColumnType<Date, Date | string | undefined, Date | string>;
 type CreatedAt = ColumnType<Date, never, never>;
+/** pg returns numeric as a string at runtime; callers wrap reads in Number(). */
+type Numeric = ColumnType<number, number, number>;
 type Json = ColumnType<unknown, string, string>;
 
 export type AgeBand = 'adult' | 'teen' | 'child';
@@ -428,6 +430,8 @@ export interface Database {
   assessment_attempts: AssessmentAttemptsTable;
   responses: ResponsesTable;
   notes: NotesTable;
+  mastery_evidence: MasteryEvidenceTable;
+  learner_concept_states: LearnerConceptStatesTable;
   bookmarks: BookmarksTable;
   'auth.users': AuthUsersTable;
 }
@@ -453,6 +457,35 @@ export interface BookmarksTable {
   section_id: string | null;
   section_title: string | null;
   created_at: CreatedAt;
+  updated_at: Generated<Date>;
+}
+
+export type EvidenceTypeValue = 'retrieval' | 'assessment' | 'application' | 'explanation' | 'transfer' | 'tutor_signal';
+export interface MasteryEvidenceTable {
+  id: Generated<string>;
+  user_id: string;
+  concept_id: string;
+  evidence_type: EvidenceTypeValue;
+  outcome: Numeric;
+  weight: Numeric;
+  source_type: 'response' | 'card_review';
+  source_id: string;
+  path_id: string | null;
+  occurred_at: Date;
+  created_at: CreatedAt;
+}
+
+export interface LearnerConceptStatesTable {
+  user_id: string;
+  concept_id: string;
+  mastery: Numeric;
+  confidence: Numeric;
+  state: 'practicing' | 'proficient' | 'mastered';
+  evidence_count: number;
+  evidence_types: number;
+  first_evidence_at: Date;
+  last_evidence_at: Date;
+  explain: Json;
   updated_at: Generated<Date>;
 }
 
