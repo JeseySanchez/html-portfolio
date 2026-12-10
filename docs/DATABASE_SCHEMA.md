@@ -1,0 +1,166 @@
+# Database Schema
+
+> Status: **Phase 0 design**: not yet migrated. Postgres (Supabase), extensions: `pgcrypto`,
+> `vector` (pgvector), `pgmq`, `pg_trgm`, `citext`.
+> Last updated: 2026-12-10
+
+Conventions
+- Primary keys `uuid default gen_random_uuid()`; timestamps `timestamptz`; `created_at`, `updated_at` (trigger).
+- Every user-owned table has `user_id uuid not null references auth.users on delete cascade`
+  (or reaches one through its parent), **RLS enabled**, and an index on `user_id`.
+- Enums are Postgres enums where the set is stable and `text + check` where it will grow.
+- JSONB only for genuinely variable payloads (question bodies, AI output, settings), never to dodge modelling.
+- `MVP` marks tables created in Phases 1–2 plus the minimal engine. Others are added in their phase.
+
+---
+
+## 1. Identity, profiles, roles
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `profiles` MVP | `user_id PK→auth.users`, `display_name`, `avatar_path`, `age_band` (`adult`\|`teen`\|`child`), `locale`, `timezone`, `onboarded_at` | Created by trigger on signup. |
+| `learning_preferences` MVP | `user_id PK`, `explanation_style`, `weekly_minutes_target`, `session_length_min`, `gamification_enabled bool`, `reduced_motion`, `font_scale`, `dashboard_layout jsonb`, `desired_retention numeric default 0.9` | |
+| `learning_goals` MVP | `id`, `user_id`, `title`, `description`, `target_level smallint 0–5`, `deadline date`, `status` | Drives curriculum and Next Move. |
+| `organizations` | `id`, `name`, `kind` (`school`,`company`,`family`) | Created early, used in P6. |
+| `memberships` | `org_id`, `user_id`, `role` (`learner`,`educator`,`guardian`,`group_admin`,`org_admin`) | Unique `(org_id,user_id,role)`. |
+| `guardian_links` | `guardian_id`, `learner_id`, `consent_status`, `consented_at` | P6 / minors. |
+
+## 2. Catalogue & curriculum
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `subjects` MVP | `id`, `slug unique`, `name`, `parent_id→subjects`, `description`, `icon` | Data-driven taxonomy. |
+| `competency_frameworks` MVP | `id`, `subject_id`, `name`, `level_descriptors jsonb` (levels 0–5 with descriptors and evidence requirements), `mastery_threshold numeric`, `min_evidence_types smallint` | Per-domain definition of "professional". |
+| `concepts` MVP | `id`, `subject_id`, `slug`, `name`, `summary`, `difficulty smallint`, `embedding vector(d)` | Global, shared catalogue; de-duplicated by `(subject_id, slug)` + embedding similarity. |
+| `concept_edges` MVP | `from_concept_id`, `to_concept_id`, `kind` (`prerequisite`,`related`,`part_of`,`applies_to`), `weight` | Knowledge graph edges. App-level DAG check for `prerequisite`. |
+| `competencies` | `id`, `framework_id`, `name`, `level smallint`, `description`, `rubric jsonb` | Groups concepts into demonstrable skills (P4/P5). |
+| `competency_concepts` | `competency_id`, `concept_id`, `weight` | |
+| `learning_paths` MVP | `id`, `owner_id` (null = public template), `subject_id`, `goal_id`, `title`, `description`, `level_from`, `level_to`, `difficulty`, `status` (`draft`,`active`,`archived`), `origin` (`template`,`ai`,`custom`,`notebook`), `source_notebook_id`, `generation_job_id` | |
+| `path_prerequisites` MVP | `path_id`, `concept_id` | Entry prerequisites. |
+| `modules` MVP | `id`, `path_id`, `position`, `title`, `summary`, `milestone bool` | |
+| `lessons` MVP | `id`, `module_id`, `position`, `title`, `est_minutes`, `kind` (`lesson`,`exercise`,`review`) | |
+| `lesson_versions` MVP | `id`, `lesson_id`, `version`, `content_md`, `content_meta jsonb` (diagrams, media refs), `generated_by` (`ai`,`human`), `prompt_version`, `model`, `created_at` | Immutable; `lessons.current_version_id`. |
+| `learning_objectives` MVP | `id`, `lesson_id`, `statement`, `bloom_level` | |
+| `objective_concepts` MVP | `objective_id`, `concept_id` | |
+| `enrollments` MVP | `id`, `user_id`, `path_id`, `status`, `started_at`, `target_date`, `schedule jsonb` | |
+| `lesson_progress` MVP | `user_id`, `lesson_id`, `status` (`not_started`,`in_progress`,`completed`), `last_position jsonb`, `time_spent_sec`, `completed_at` | **Completion is not mastery.** |
+| `bookmarks` MVP | `id`, `user_id`, `target_type`, `target_id`, `anchor jsonb`, `note` | Polymorphic target with a check on type. |
+| `notes` MVP | `id`, `user_id`, `title`, `body_md`, `lesson_id?`, `notebook_id?`, `concept_ids uuid[]` | Annotations and free notes. |
+
+## 3. Assessment
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `assessments` MVP | `id`, `owner_id`, `path_id?`, `module_id?`, `lesson_id?`, `kind` (`diagnostic`,`quiz`,`module`,`practice_exam`), `title`, `time_limit_sec`, `generated_by`, `prompt_version` | |
+| `questions` MVP | `id`, `assessment_id`, `position`, `type` (`mcq`,`true_false`,`fill_blank`,`short_answer`,`long_form`,`scenario`,`coding`,`oral`), `body jsonb` (stem, options, correct answer, explanation), `rubric jsonb`, `difficulty`, `evidence_type` | |
+| `question_concepts` MVP | `question_id`, `concept_id`, `weight` | |
+| `assessment_attempts` MVP | `id`, `user_id`, `assessment_id`, `started_at`, `submitted_at`, `score numeric` | |
+| `responses` MVP | `id`, `attempt_id`, `question_id`, `answer jsonb`, `is_correct bool?`, `score numeric`, `confidence smallint?` (self-rated, for calibration), `grader` (`auto`,`ai`,`human`,`peer`), `feedback jsonb`, `latency_ms` | |
+
+## 4. Learner model (Learning Intelligence Engine)
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `mastery_evidence` MVP | `id`, `user_id`, `concept_id`, `evidence_type` (`retrieval`,`assessment`,`application`,`explanation`,`transfer`,`tutor_signal`), `outcome numeric 0–1`, `weight numeric`, `source_type`, `source_id`, `occurred_at` | Append-only; the full audit trail behind every estimate. |
+| `learner_concept_states` MVP | `user_id`, `concept_id` (PK pair), `mastery numeric 0–1`, `confidence numeric` (estimate certainty), `state` (`unseen`,`introduced`,`practicing`,`proficient`,`mastered`), `evidence_types smallint` (bitmask), `last_evidence_at`, `stability_days`, `next_review_at`, `explain jsonb` (why the estimate is what it is) | Materialized by the pure domain function. |
+| `misconceptions` | `id`, `user_id`, `concept_id`, `description`, `occurrences`, `first_seen`, `last_seen`, `resolved_at` | P4: recurring-error detection. |
+| `recommendations` MVP | `id`, `user_id`, `action_type`, `target_type`, `target_id`, `score`, `reason text`, `features jsonb`, `generated_at`, `shown_at`, `acted_at`, `dismissed_at` | Lets us evaluate Next Move quality offline. |
+| `learning_sessions` MVP | `id`, `user_id`, `started_at`, `ended_at`, `surface`, `active_seconds` | Study time and consistency. |
+| `learning_events` MVP | `id bigserial`, `user_id`, `type`, `payload jsonb`, `occurred_at` | Analytics stream; monthly partitioning later. |
+| `learner_daily_stats` | `user_id`, `day`, `minutes`, `reviews`, `correct`, `new_concepts`, `mastered_concepts` | P4 rollups. |
+
+## 5. Flashcards & spaced repetition
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `decks` MVP | `id`, `user_id`, `title`, `subject_id?`, `description` | |
+| `flashcards` MVP | `id`, `deck_id`, `user_id`, `type` (`basic`,`cloze`,`image`), `front jsonb`, `back jsonb`, `origin` (`ai`,`manual`,`source`,`import`), `lesson_id?`, `source_chunk_id?`, `concept_ids uuid[]`, `suspended bool` | |
+| `card_schedules` MVP | `card_id PK`, `user_id`, `fsrs_state` (`new`,`learning`,`review`,`relearning`), `stability`, `difficulty`, `due_at`, `last_review_at`, `reps`, `lapses`, `scheduled_days`, `elapsed_days` | Index `(user_id, due_at)`. |
+| `card_reviews` MVP | `id`, `card_id`, `user_id`, `rating smallint 1–4`, `reviewed_at`, `elapsed_days`, `scheduled_days`, `stability_before/after`, `difficulty_before/after`, `duration_ms` | Append-only; enables FSRS parameter optimization per user later. |
+| `fsrs_parameters` | `user_id PK`, `weights real[]`, `optimized_at`, `review_count` | P4: per-user optimized weights. |
+
+## 6. Research Lab (Phase 3)
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `notebooks` | `id`, `user_id`, `title`, `description`, `icon`, `cover_path`, `tags text[]`, `collection_id?` | |
+| `collections` | `id`, `user_id`, `name` | |
+| `sources` | `id`, `notebook_id`, `user_id`, `kind` (`pdf`,`docx`,`txt`,`md`,`url`,`text`,`audio`), `title`, `storage_path`, `url`, `mime`, `bytes`, `sha256`, `status` (`pending`,`processing`,`ready`,`failed`), `error`, `meta jsonb` (author, pages, language) | Unique `(notebook_id, sha256)`. |
+| `document_chunks` | `id`, `source_id`, `user_id`, `ordinal`, `text`, `token_count`, `page_start`, `page_end`, `heading_path text[]`, `char_start`, `char_end`, `embedding vector(d)`, `tsv tsvector` | HNSW index on embedding (cosine) + GIN on `tsv` for hybrid search. |
+| `conversations` MVP | `id`, `user_id`, `kind` (`tutor`,`research`,`mentor`), `context_type`, `context_id`, `mode`, `title`, `summary` (rolling) | Tutor uses it in the MVP. |
+| `messages` MVP | `id`, `conversation_id`, `role`, `content jsonb` (blocks), `model`, `prompt_version`, `input_tokens`, `output_tokens`, `feedback smallint?` | |
+| `citations` | `id`, `message_id?` / `artifact_id?`, `chunk_id`, `cited_text`, `start_char`, `end_char`, `validated bool` | Only validated citations are rendered. |
+| `study_artifacts` | `id`, `user_id`, `notebook_id?`, `kind` (`study_guide`,`summary`,`glossary`,`outline`,`mind_map`,`comparison`,`revision_sheet`,`discussion`,`quiz`,`audio`), `title`, `content jsonb`, `edited bool`, `prompt_version` | |
+| `audio_assets` | `id`, `artifact_id`, `storage_path`, `duration_sec`, `transcript jsonb` (segments with timestamps) | P6. |
+| `media_progress` | `user_id`, `asset_id`, `position_sec`, `speed`, `bookmarks jsonb` | |
+
+## 7. Mastery Studio (Phase 5)
+
+| Table | Key columns |
+|---|---|
+| `projects` | `id`, `owner_id`, `competency_id`, `type`, `title`, `objectives jsonb`, `instructions_md`, `materials jsonb`, `rubric jsonb`, `difficulty`, `generated_by` |
+| `project_milestones` | `id`, `project_id`, `position`, `title`, `criteria` |
+| `project_enrollments` | `id`, `user_id`, `project_id`, `status`, `started_at` |
+| `submissions` | `id`, `enrollment_id`, `milestone_id?`, `content jsonb`, `files text[]`, `submitted_at` |
+| `evaluations` | `id`, `submission_id`, `evaluator` (`ai`,`peer`,`educator`), `rubric_scores jsonb`, `feedback_md`, `competency_level_awarded` |
+| `portfolios` / `portfolio_items` | `user_id`, `slug`, `is_public`, items → submissions, `published_at` |
+
+## 8. Gamification & community (Phases 4/6)
+
+| Table | Key columns |
+|---|---|
+| `achievements` | `id`, `code`, `name`, `criteria jsonb` |
+| `user_achievements` | `user_id`, `achievement_id`, `earned_at`, `evidence jsonb` |
+| `xp_ledger` | `id`, `user_id`, `amount`, `reason`, `source_type`, `source_id` (only demonstrated progress) |
+| `study_groups`, `group_members`, `shared_resources`, `discussion_threads`, `discussion_posts`, `peer_reviews` | P6 |
+
+## 9. Platform / operations
+
+| Table | Purpose |
+|---|---|
+| `generation_jobs` MVP | User-visible status of async AI work (`kind`, `status`, `progress`, `error`, `result_ref`). |
+| `ai_requests` MVP | Ledger: `user_id`, `feature`, `model`, `prompt_id@version`, tokens in/out/cache, `cost_usd`, `latency_ms`, `stop_reason`, `error`. |
+| `usage_quotas` MVP | `user_id`, `period`, `ai_credits_used`, `limit`. |
+| `rate_limit_buckets` MVP | Token bucket per `(user_id, action)`. |
+| `data_requests` MVP | Export/deletion requests and their status. |
+| `audit_log` | Security-relevant actions (role changes, publishing, deletions). |
+
+---
+
+## Row-level security model
+
+```sql
+-- Pattern A: user-owned rows
+create policy "own rows" on public.flashcards
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Pattern B: child rows reached through a parent (e.g. modules → learning_paths)
+create policy "via path" on public.modules for select using (
+  exists (select 1 from learning_paths p
+          where p.id = modules.path_id
+            and (p.owner_id = auth.uid() or p.owner_id is null)));
+
+-- Pattern C: shared catalogue (subjects, concepts, public templates): read for authenticated users,
+-- write only via service role.
+
+-- Pattern D (P6): org/group access through memberships via a SECURITY DEFINER helper
+--   is_member(org_id, role[]) with a fixed search_path.
+```
+
+- `learner_concept_states`, `mastery_evidence`, `recommendations`, and `ai_requests` are **read-only to the
+  user** (select policy only); writes come from services running with the service role after authorization.
+  This stops a learner from setting their own mastery by calling the REST API directly.
+- RLS tests (in `supabase/tests`) assert for every table that user B cannot select, insert, update,
+  or delete user A's rows.
+
+## Key indexes
+- `card_schedules (user_id, due_at)`; `learner_concept_states (user_id, state)`; `(user_id, next_review_at)`.
+- `mastery_evidence (user_id, concept_id, occurred_at desc)`.
+- `document_chunks using hnsw (embedding vector_cosine_ops)` + `gin(tsv)`; `(source_id, ordinal)`.
+- `concepts using hnsw (embedding vector_cosine_ops)` for de-duplication.
+- `learning_events (user_id, occurred_at desc)`; `messages (conversation_id, created_at)`.
+
+## Migration policy
+- Forward-only SQL migrations in `supabase/migrations`, named `YYYYMMDDHHMMSS_description.sql`.
+- Each migration ships with its RLS policies and tests in the same PR.
+- Generated TypeScript types are committed (`packages/db/src/types.gen.ts`) and checked in CI for drift.
