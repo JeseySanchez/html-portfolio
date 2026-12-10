@@ -199,10 +199,25 @@ CI: typecheck, lint, unit tests, RLS tests, Playwright smoke on preview.
   `/api/generations/[id]` (session required, own jobs only via RLS) and opens the draft.
 - **Worker** (`apps/worker`): `WORKER_CONCURRENCY` claim loops (default 2), LISTEN `lumen_jobs` plus a
   `WORKER_POLL_MS` fallback, heartbeat while a handler runs, graceful stop on SIGINT/SIGTERM (finishes the
-  current job). Without `ANTHROPIC_API_KEY` it starts but leaves curriculum jobs queued and logs
-  `worker.ai_disabled`; the web app hides the planning controls in that case.
+  current job). Without `ANTHROPIC_API_KEY` it starts, logs `worker.ai_disabled`, and AI jobs fail with a
+  plain message; the web app hides the AI controls in that case, so learners do not create such jobs.
 - **Failure messages:** handlers throw `JobError(userMessage, retryable)`; anything else is logged in full
   but shown to the learner as a generic message. `payload` and `last_error` are not readable by learners
   (column grants).
 - **Handlers** are registered in `packages/core/src/jobs/index.ts`; adding a job kind is a handler plus a
   `kind` constant.
+
+## Phase 2 notes: lessons (F8)
+- **Generated on first open** (PRD M7): the lesson page asks for the lesson (server action) when it has
+  no content; the request becomes a `lesson.generate` job with `target_id = lesson id`. The worker
+  streams the model's Markdown into a `lesson_versions` row, saving the text every ~0.9 s; the page polls
+  `/api/lessons/[id]/live` every 1.2 s and shows the text as it arrives (D-024). When the version is
+  ready the page refreshes and the server renders the final lesson.
+- **Rendering** (D-025): `react-markdown` (no raw HTML) + GFM + KaTeX + Shiki on the server; the live
+  preview on the client skips math and highlighting. Callouts and self-check questions come from a small
+  remark plugin (`apps/web/src/lib/markdown/callouts.ts`).
+- **Rewrites:** the learner can ask for a simpler, deeper, example-rich or different explanation. Each
+  is a new immutable version; the previous one stays readable until the new one is ready.
+- **Progress:** `lesson_progress` stores reading time (heartbeats only while the tab is visible), the
+  scroll position for "continue where you left off", and "read" status. Reading every lesson completes
+  the enrolment. Completion is not mastery; mastery comes from evidence (F9/F10).

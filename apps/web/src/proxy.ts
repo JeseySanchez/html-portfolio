@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 /** Paths that require a signed-in user. Pages also check this themselves (defence in depth). */
-const PROTECTED = ['/home', '/goals', '/paths', '/subjects', '/settings', '/onboarding'];
+const PROTECTED = ['/home', '/goals', '/paths', '/lessons', '/subjects', '/settings', '/onboarding'];
 
 function contentSecurityPolicy(nonce: string, supabaseUrl: string) {
   const dev = process.env.NODE_ENV !== 'production';

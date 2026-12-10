@@ -1,3 +1,146 @@
 @import 'tailwindcss';
 @import '@lumen/ui/styles.css';
 @source '../../../../packages/ui/src';
+
+/*
+ * Lesson reading surface (docs/DESIGN_SYSTEM.md, "Lesson"). Body text follows the learner's reading
+ * preferences: data-font (serif|sans), data-width (narrow|standard|wide), data-spacing (standard|relaxed).
+ * Headings stay in the interface sans so the structure reads at a glance.
+ */
+@layer components {
+  .lm-lesson {
+    --lesson-measure: 66ch;
+    --lesson-leading: 1.7;
+    max-width: var(--lesson-measure);
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
+    line-height: var(--lesson-leading);
+    color: var(--color-ink);
+    overflow-wrap: break-word;
+  }
+  .lm-lesson[data-font='sans'] {
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+  }
+  .lm-lesson[data-width='narrow'] { --lesson-measure: 56ch; }
+  .lm-lesson[data-width='wide'] { --lesson-measure: 80ch; }
+  .lm-lesson[data-spacing='relaxed'] { --lesson-leading: 1.95; }
+
+  .lm-lesson > :first-child { margin-top: 0; }
+  .lm-lesson p,
+  .lm-lesson ul,
+  .lm-lesson ol { margin-block: 0.9em; }
+  .lm-lesson h2,
+  .lm-lesson h3 {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    line-height: 1.25;
+    color: var(--color-ink);
+  }
+  .lm-lesson h2 { font-size: 1.375em; margin: 2.2em 0 0.6em; }
+  .lm-lesson h3 { font-size: 1.125em; margin: 1.8em 0 0.4em; }
+  .lm-lesson h4,
+  .lm-lesson h5,
+  .lm-lesson h6 { font-family: var(--font-sans); font-weight: 600; font-size: 1em; margin: 1.5em 0 0.3em; }
+  .lm-lesson ul { list-style: disc; padding-left: 1.4em; }
+  .lm-lesson ol { list-style: decimal; padding-left: 1.6em; }
+  .lm-lesson li { margin-block: 0.35em; padding-left: 0.15em; }
+  .lm-lesson li > ul,
+  .lm-lesson li > ol { margin-block: 0.3em; }
+  .lm-lesson li::marker { color: var(--color-ink-subtle); }
+  .lm-lesson strong { font-weight: 650; }
+  .lm-lesson a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.2em; }
+  .lm-lesson hr { border: 0; border-top: 1px solid var(--color-line); margin: 2.5em 0; }
+  .lm-lesson blockquote { border-left: 3px solid var(--color-line-strong); padding-left: 1em; color: var(--color-ink-muted); margin-block: 1.2em; }
+
+  .lm-lesson code {
+    font-family: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, Consolas, monospace;
+    font-size: 0.86em;
+  }
+  .lm-lesson :not(pre) > code {
+    background: var(--color-sunken);
+    border-radius: 4px;
+    padding: 0.12em 0.35em;
+  }
+  .lm-lesson pre {
+    margin-block: 1.3em;
+    padding: 1em 1.15em;
+    overflow-x: auto;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-panel);
+    background: var(--color-surface);
+    font-size: 0.9rem;
+    line-height: 1.6;
+    tab-size: 2;
+  }
+  .lm-lesson pre code { font-size: inherit; }
+  /* Shiki emits light colours inline and dark ones as variables. */
+  [data-theme='dark'] .lm-lesson .shiki,
+  [data-theme='dark'] .lm-lesson .shiki span { color: var(--shiki-dark) !important; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) .lm-lesson .shiki,
+    :root:not([data-theme='light']) .lm-lesson .shiki span { color: var(--shiki-dark) !important; }
+  }
+  .lm-lesson .shiki { background: var(--color-surface) !important; }
+
+  .lm-lesson .katex { font-size: 1em; }
+  .lm-lesson .katex-display { margin: 1.2em 0; overflow-x: auto; overflow-y: hidden; padding-block: 0.25em; }
+
+  .lm-table-wrap { margin-block: 1.3em; overflow-x: auto; }
+  .lm-table-wrap:focus-visible { outline-offset: 4px; }
+  .lm-lesson table { border-collapse: collapse; font-family: var(--font-sans); font-size: 0.9em; line-height: 1.5; min-width: 100%; }
+  .lm-lesson th { text-align: left; font-weight: 600; border-bottom: 2px solid var(--color-line-strong); padding: 0.5em 0.9em 0.5em 0; }
+  .lm-lesson td { border-bottom: 1px solid var(--color-line); padding: 0.5em 0.9em 0.5em 0; vertical-align: top; }
+
+  .lm-image-alt { color: var(--color-ink-muted); font-style: italic; }
+
+  /* Callouts: a coloured rule and a quiet label; self-checks wear the brand's highlighter yellow. */
+  .lm-callout {
+    --callout: var(--color-accent);
+    margin-block: 1.5em;
+    padding: 0.85em 1.1em;
+    border-left: 3px solid var(--callout);
+    border-radius: 0 var(--radius-panel) var(--radius-panel) 0;
+    background: color-mix(in oklab, var(--callout) 8%, var(--color-surface));
+  }
+  .lm-callout > :nth-child(2) { margin-top: 0.25em; }
+  .lm-callout > :last-child { margin-bottom: 0; }
+  .lm-callout-label {
+    margin: 0 !important;
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: color-mix(in oklab, var(--callout) 80%, var(--color-ink));
+  }
+  .lm-callout-warning { --callout: var(--color-danger); }
+  .lm-callout-example { --callout: var(--color-ink-subtle); }
+  .lm-callout-check { --callout: var(--color-mark); background: color-mix(in oklab, var(--color-mark) 14%, var(--color-surface)); }
+  .lm-callout-check .lm-callout-label { color: var(--color-ink); }
+  .lm-callout-answer { margin-top: 0.6em; }
+  .lm-callout-answer > summary {
+    cursor: pointer;
+    width: fit-content;
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .lm-callout-answer[open] > summary { margin-bottom: 0.4em; }
+
+  /* Typing caret while a lesson is still being written. */
+  .lm-caret {
+    display: inline-block;
+    width: 0.5em;
+    height: 1.1em;
+    margin-left: 0.1em;
+    vertical-align: -0.15em;
+    background: var(--color-accent);
+    animation: lm-blink 1s steps(2, start) infinite;
+  }
+  @keyframes lm-blink {
+    to { visibility: hidden; }
+  }
+}

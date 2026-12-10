@@ -2,7 +2,7 @@
 
 > Status: Phase 1 tables (§1, §9) and the Phase 2A curriculum tables (`concepts`, `concept_edges`,
 > `learning_paths`, `path_prerequisites`, `modules`, `lessons`, `learning_objectives`, `objective_concepts`,
-> `enrollments`, `generation_jobs`) are migrated; the rest is design. Extensions: `pgcrypto`, `citext` now;
+> `enrollments`, `generation_jobs`) and the F8 lesson tables (`lesson_versions`, `lesson_progress`) are migrated; the rest is design. Extensions: `pgcrypto`, `citext` now;
 > `vector` (pgvector) and `pg_trgm` when first needed. No `pgmq` (D-021).
 > Last updated: 2026-12-10
 
@@ -21,7 +21,7 @@ Conventions
 | Table | Key columns | Notes |
 |---|---|---|
 | `profiles` MVP | `user_id PK→auth.users`, `display_name`, `avatar_path`, `age_band` (`adult`\|`teen`\|`child`), `locale`, `timezone`, `onboarded_at` | Created by trigger on signup. |
-| `learning_preferences` MVP | `user_id PK`, `explanation_style`, `weekly_minutes_target`, `session_length_min`, `gamification_enabled bool`, `reduced_motion`, `font_scale`, `dashboard_layout jsonb`, `desired_retention numeric default 0.9` | |
+| `learning_preferences` MVP | `user_id PK`, `explanation_style`, `weekly_minutes_target`, `session_length_min`, `gamification_enabled bool`, `reduced_motion`, `font_scale`, `dashboard_layout jsonb`, `desired_retention numeric default 0.9`, `reading_font` (`serif`,`sans`), `reading_width` (`narrow`,`standard`,`wide`), `reading_spacing` (`standard`,`relaxed`) | |
 | `learning_goals` MVP | `id`, `user_id`, `title`, `description`, `target_level smallint 0–5`, `deadline date`, `status` | Drives curriculum and Next Move. |
 | `organizations` | `id`, `name`, `kind` (`school`,`company`,`family`) | Created early, used in P6. |
 | `memberships` | `org_id`, `user_id`, `role` (`learner`,`educator`,`guardian`,`group_admin`,`org_admin`) | Unique `(org_id,user_id,role)`. |
@@ -41,11 +41,11 @@ Conventions
 | `path_prerequisites` MVP | `path_id`, `concept_id` | Entry prerequisites. |
 | `modules` MVP | `id`, `path_id`, `position`, `title`, `summary`, `milestone bool` | Positions unique per path (deferrable, so swaps work). |
 | `lessons` MVP | `id`, `module_id`, `path_id`, `position`, `title`, `est_minutes`, `kind` (`lesson`,`exercise`,`review`) | `path_id` is denormalised with a composite FK `(module_id, path_id)` so RLS checks one join. Structure editable only while the path is a draft (D-023). |
-| `lesson_versions` MVP | `id`, `lesson_id`, `version`, `content_md`, `content_meta jsonb` (diagrams, media refs), `generated_by` (`ai`,`human`), `prompt_version`, `model`, `created_at` | Immutable; `lessons.current_version_id`. |
+| `lesson_versions` MVP | `id`, `lesson_id`, `path_id`, `version`, `status` (`generating`,`ready`,`failed`), `content_md`, `adjustment` (`simpler`,`deeper`,`more_examples`,`fresh`), `generated_by` (`ai`,`human`), `prompt_id`, `prompt_version`, `model`, `generation_job_id unique`, `created_at`, `completed_at` | Partial text while `generating` (D-024); a trigger makes `ready` versions immutable; `lessons.current_version_id` points at the one shown. Read via the path; written only by the worker. `content_meta` deferred until media exists. |
 | `learning_objectives` MVP | `id`, `lesson_id`, `statement`, `bloom_level` | |
 | `objective_concepts` MVP | `objective_id`, `concept_id` | |
 | `enrollments` MVP | `id`, `user_id`, `path_id`, `status`, `started_at`, `target_date`, `schedule jsonb` | |
-| `lesson_progress` MVP | `user_id`, `lesson_id`, `status` (`not_started`,`in_progress`,`completed`), `last_position jsonb`, `time_spent_sec`, `completed_at` | **Completion is not mastery.** |
+| `lesson_progress` MVP | PK `(user_id, lesson_id)`, `path_id`, `status` (`in_progress`,`completed`; no row = not started), `last_position numeric 0–1` (scroll share), `time_spent_sec`, `started_at`, `completed_at` | **Completion is not mastery.** Own rows only, for lessons in a visible path. |
 | `bookmarks` MVP | `id`, `user_id`, `target_type`, `target_id`, `anchor jsonb`, `note` | Polymorphic target with a check on type. |
 | `notes` MVP | `id`, `user_id`, `title`, `body_md`, `lesson_id?`, `notebook_id?`, `concept_ids uuid[]` | Annotations and free notes. |
 
@@ -120,7 +120,7 @@ Conventions
 
 | Table | Purpose |
 |---|---|
-| `generation_jobs` MVP | Job queue **and** user-visible status of async AI work (D-021): `kind`, `payload`, `status` (`queued`,`running`,`succeeded`,`failed`,`cancelled`), `progress`, `stage`, `attempts`/`max_attempts`, `run_after`, `locked_by`/`locked_at`, `idempotency_key`, `result_ref`, `error_message` (shown to the learner), `last_error` (internal). Learners can read only the status columns. |
+| `generation_jobs` MVP | Job queue **and** user-visible status of async AI work (D-021): `kind`, `payload`, `target_id` (the object the job is about, e.g. a lesson), `status` (`queued`,`running`,`succeeded`,`failed`,`cancelled`), `progress`, `stage`, `attempts`/`max_attempts`, `run_after`, `locked_by`/`locked_at`, `idempotency_key`, `result_ref`, `error_message` (shown to the learner), `last_error` (internal). Learners can read only the status columns. |
 | `ai_requests` MVP | Ledger: `user_id`, `feature`, `model`, `prompt_id@version`, tokens in/out/cache, `cost_usd`, `latency_ms`, `stop_reason`, `error`. |
 | `usage_quotas` MVP | `user_id`, `period`, `ai_credits_used`, `limit`. |
 | `rate_limit_buckets` MVP | Token bucket per `(user_id, action)`. |

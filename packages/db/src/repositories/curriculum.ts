@@ -217,7 +217,7 @@ export async function getPathTree(db: Executor, pathId: string) {
     db.selectFrom('modules').select(['id', 'position', 'title', 'summary', 'milestone']).where('path_id', '=', pathId).orderBy('position').execute(),
     db
       .selectFrom('lessons')
-      .select(['id', 'module_id', 'position', 'title', 'kind', 'est_minutes'])
+      .select(['id', 'module_id', 'position', 'title', 'kind', 'est_minutes', 'current_version_id'])
       .where('path_id', '=', pathId)
       .orderBy('module_id')
       .orderBy('position')

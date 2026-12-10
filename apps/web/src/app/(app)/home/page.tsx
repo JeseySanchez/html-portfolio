@@ -1,4 +1,4 @@
-import { curriculumService } from '@lumen/core';
+import { curriculumService, lessonsService } from '@lumen/core';
 import { levelName } from '@lumen/core/domain';
 import { Button, EmptyState, Mark } from '@lumen/ui';
 import type { Metadata } from 'next';
@@ -24,6 +24,7 @@ export default async function HomePage() {
   const forFocus = (status: 'active' | 'draft') => paths.find((p) => p.status === status && p.goal_id === focus?.id) ?? paths.find((p) => p.status === status);
   const activePath = forFocus('active');
   const draftPath = forFocus('draft');
+  const next = activePath ? (await lessonsService.nextLessons(ctx, user.id, [activePath.id])).get(activePath.id) : undefined;
 
   return (
     <>
@@ -58,15 +59,32 @@ export default async function HomePage() {
             <GenerationProgress jobId={running.id} initial={toGenerationStatus(running)} onSuccess="refresh" compact />
           </div>
         ) : activePath ? (
-          <div className="mt-4 rounded-panel border border-line p-6">
-            <p className="text-xl font-semibold">{activePath.title}</p>
-            <p className="mt-1 text-sm text-ink-muted">
-              {plural(Number(activePath.module_count), 'module')}, {plural(Number(activePath.lesson_count), 'lesson')}
-            </p>
-            <p className="mt-3 max-w-[60ch] text-ink-muted">Lessons open here once the lesson space is ready. For now you can read through your path and its objectives.</p>
-            <Button asChild variant="secondary" className="mt-4">
-              <Link href={`/paths/${activePath.id}`}>Open path</Link>
-            </Button>
+          <div className="mt-4 rounded-panel border border-line bg-surface p-6">
+            {next ? (
+              <>
+                <p className="text-sm text-ink-muted">{next.completedCount === 0 ? 'Start' : 'Continue'} {activePath.title}</p>
+                <p className="mt-1 text-xl font-semibold">{next.title}</p>
+                <p className="mt-1 text-sm text-ink-muted">
+                  {next.completedCount} of {plural(next.total, 'lesson')} read
+                </p>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <Button asChild>
+                    <Link href={`/lessons/${next.lessonId}`}>{next.completedCount === 0 ? 'Start lesson' : 'Continue lesson'}</Link>
+                  </Button>
+                  <Button asChild variant="ghost">
+                    <Link href={`/paths/${activePath.id}`}>See the whole path</Link>
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-xl font-semibold">You’ve read every lesson in {activePath.title}</p>
+                <p className="mt-2 max-w-[60ch] text-ink-muted">Reading is the first step. Practice and quizzes to check what you’ve mastered are coming to Lumen next.</p>
+                <Button asChild variant="secondary" className="mt-4">
+                  <Link href={`/paths/${activePath.id}`}>Open path</Link>
+                </Button>
+              </>
+            )}
           </div>
         ) : draftPath ? (
           <EmptyState

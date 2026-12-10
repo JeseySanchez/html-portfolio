@@ -22,5 +22,7 @@ export default defineConfig({
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    // The design gallery (incl. /design/lesson) is off in production builds unless this is set.
+    env: { ...(Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== undefined)) as Record<string, string>), LUMEN_DESIGN_GALLERY: 'true' },
   },
 });

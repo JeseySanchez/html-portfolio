@@ -2,11 +2,12 @@
  * Usage protection policy (PRD M15). Numbers are conservative defaults pending pricing (Q8).
  * Rate limits stop bursts; the monthly budget caps a single user's AI cost.
  */
-export type RateLimitedAction = 'ai_goal_refinement' | 'ai_curriculum' | 'ai_generation' | 'ai_tutor' | 'data_export';
+export type RateLimitedAction = 'ai_goal_refinement' | 'ai_curriculum' | 'ai_lesson' | 'ai_generation' | 'ai_tutor' | 'data_export';
 
 export const RATE_LIMITS: Record<RateLimitedAction, { capacity: number; refillPerSecond: number }> = {
   ai_goal_refinement: { capacity: 10, refillPerSecond: 10 / 3600 }, // 10 per hour
   ai_curriculum: { capacity: 3, refillPerSecond: 5 / 86400 }, // bursts of 3, then 5 per day
+  ai_lesson: { capacity: 8, refillPerSecond: 30 / 86400 }, // bursts of 8, then 30 per day (first opens and rewrites)
   ai_generation: { capacity: 20, refillPerSecond: 20 / 3600 },
   ai_tutor: { capacity: 30, refillPerSecond: 60 / 3600 },
   data_export: { capacity: 3, refillPerSecond: 3 / 86400 }, // 3 per day

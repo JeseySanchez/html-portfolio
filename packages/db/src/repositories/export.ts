@@ -33,6 +33,24 @@ export async function collectUserData(db: Executor, userId: string) {
     const tree = await getPathTree(db, id);
     if (tree) paths.push(tree);
   }
+  const ownedPathIds = pathIds.map((p) => p.id);
+  const [lessonProgress, lessonVersions] = await Promise.all([
+    db
+      .selectFrom('lesson_progress')
+      .select(['lesson_id', 'path_id', 'status', 'last_position', 'time_spent_sec', 'started_at', 'completed_at'])
+      .where('user_id', '=', userId)
+      .execute(),
+    ownedPathIds.length === 0
+      ? Promise.resolve([])
+      : db
+          .selectFrom('lesson_versions')
+          .select(['lesson_id', 'version', 'status', 'adjustment', 'content_md', 'model', 'created_at'])
+          .where('path_id', 'in', ownedPathIds)
+          .where('status', '=', 'ready')
+          .orderBy('lesson_id')
+          .orderBy('version')
+          .execute(),
+  ]);
   return {
     format: 'lumen-export',
     version: 1,
@@ -45,6 +63,8 @@ export async function collectUserData(db: Executor, userId: string) {
     learning_paths: paths,
     enrollments,
     generation_jobs: jobs,
+    lesson_progress: lessonProgress,
+    lesson_versions: lessonVersions,
   };
 }
 
@@ -58,6 +78,7 @@ export const EXPORTED_USER_TABLES = [
   'learning_paths',
   'enrollments',
   'generation_jobs',
+  'lesson_progress',
 ] as const;
 /** User-keyed tables deliberately excluded from export, with the reason. */
 export const NON_EXPORTED_USER_TABLES: Record<string, string> = {

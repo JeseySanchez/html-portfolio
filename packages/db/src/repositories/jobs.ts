@@ -16,6 +16,8 @@ export interface EnqueueInput {
   idempotencyKey?: string | null;
   maxAttempts?: number;
   runAt?: Date;
+  /** The object the job is about (e.g. a lesson id), so its status can be found without reading payloads. */
+  targetId?: string | null;
 }
 
 export async function enqueueJob(db: Executor, input: EnqueueInput) {
@@ -27,6 +29,7 @@ export async function enqueueJob(db: Executor, input: EnqueueInput) {
       payload: JSON.stringify(input.payload ?? {}),
       idempotency_key: input.idempotencyKey ?? null,
       max_attempts: input.maxAttempts ?? 3,
+      target_id: input.targetId ?? null,
       ...(input.runAt ? { run_at: input.runAt } : {}),
     })
     .onConflict((oc) => oc.constraint('generation_jobs_idempotency_key').doNothing())
@@ -161,7 +164,7 @@ export async function isCancelled(db: Executor, jobId: string) {
 }
 
 /** The user-visible columns (matches the column grant in the migration). */
-const VISIBLE = ['id', 'kind', 'status', 'progress', 'stage', 'result_ref', 'error_message', 'created_at', 'updated_at', 'finished_at'] as const;
+const VISIBLE = ['id', 'kind', 'status', 'progress', 'stage', 'result_ref', 'error_message', 'target_id', 'created_at', 'updated_at', 'finished_at'] as const;
 
 export async function getJob(db: Executor, jobId: string) {
   return db.selectFrom('generation_jobs').select(VISIBLE).where('id', '=', jobId).executeTakeFirst();
@@ -191,4 +194,17 @@ export async function listRecentJobs(db: Executor, userId: string, kind: string,
 
 export async function getJobPayload(db: Executor, jobId: string) {
   return db.selectFrom('generation_jobs').select(['id', 'user_id', 'payload']).where('id', '=', jobId).executeTakeFirst();
+}
+
+/** The most recent job of a kind about one object (e.g. the latest generation of a lesson). */
+export async function latestJobForTarget(db: Executor, userId: string, kind: string, targetId: string) {
+  return db
+    .selectFrom('generation_jobs')
+    .select(VISIBLE)
+    .where('user_id', '=', userId)
+    .where('kind', '=', kind)
+    .where('target_id', '=', targetId)
+    .orderBy('created_at', 'desc')
+    .limit(1)
+    .executeTakeFirst();
 }

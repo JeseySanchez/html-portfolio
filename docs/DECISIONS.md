@@ -133,3 +133,24 @@ Architecture Decision Records (lightweight). Status values: **Proposed** (awaiti
   locked by RLS (edits only on drafts) and a trigger stops a path going back to draft. Invalid AI output gets
   one repair round with the specific problems listed; if it is still invalid the job fails with a plain
   message, and nothing partial is saved.
+
+### D-024: Lessons stream through the job queue, not an open HTTP stream
+- **Status:** Accepted in F8. Lessons are written on first open (PRD M7). Instead of streaming the model
+  response through the web request (SSE), the worker writes partial text into the lesson version and
+  the page polls for it every 1.2 s.
+- **Why:** a lesson takes a minute or more; a job survives the learner navigating away, closing the tab
+  or a web deploy, retries on provider errors, and reuses the budget, rate limit and failure handling
+  of D-021. Web functions stay short, so hosting timeouts don't matter.
+- **Trade-off:** text appears in ~1 s steps rather than token by token, and an active generation causes
+  about one small UPDATE per second. Revisit (e.g. LISTEN/NOTIFY to an SSE route) if that becomes a load issue.
+- **Limits:** `ai_lesson` rate limit (bursts of 8, then 30 a day, covering first opens and rewrites);
+  at most 6 versions per lesson; the monthly AI budget applies. Lessons are not pre-generated, so a
+  learner only pays for lessons they open. Pre-generating the next lesson (or a whole path via the
+  Batches API) is a later cost/latency trade-off for the owner to decide.
+
+### D-025: Lesson rendering is restricted Markdown
+- **Status:** Accepted. Generated Markdown is rendered with `react-markdown` (raw HTML is never rendered),
+  GitHub-flavoured tables, KaTeX (`trust: false`, size limits, errors shown inline) and Shiki (server-side,
+  light and dark themes). Images are replaced by their description and only http(s) links are kept, so
+  generated content never loads remote resources. Mermaid diagrams are **deferred**: the MVP lesson spec
+  (PRD M7) doesn't need them, they add a large client bundle, and they need sandboxing (AI_SYSTEM §8).

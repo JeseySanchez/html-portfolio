@@ -1,6 +1,7 @@
-import { curriculumService, ServiceError } from '@lumen/core';
+import { curriculumService, lessonsService, ServiceError } from '@lumen/core';
 import { levelName } from '@lumen/core/domain';
-import { Badge } from '@lumen/ui';
+import { Badge, Button } from '@lumen/ui';
+import { CircleCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -16,7 +17,8 @@ async function load(id: string) {
     if (error instanceof ServiceError && error.code === 'not_found') notFound();
     throw error;
   });
-  return { path, timeZone: profile.timezone };
+  const progress = path.status === 'draft' ? null : await lessonsService.getPathProgress(serviceContext(), user.id, path);
+  return { path, progress, timeZone: profile.timezone };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -25,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function PathPage({ params }: { params: Promise<{ id: string }> }) {
-  const { path, timeZone } = await load((await params).id);
+  const { path, progress, timeZone } = await load((await params).id);
   const draft = path.status === 'draft';
   const lessonCount = path.modules.reduce((n, m) => n + m.lessons.length, 0);
   let lessonNumber = 0;
@@ -78,6 +80,37 @@ export default async function PathPage({ params }: { params: Promise<{ id: strin
         </section>
       )}
 
+      {progress && path.status === 'active' && (
+        <section aria-labelledby="progress" className="mt-8 rounded-panel border border-line bg-surface p-5 sm:p-6">
+          <h2 id="progress" className="sr-only">
+            Your progress
+          </h2>
+          <p className="font-medium">
+            {progress.completedCount === 0
+              ? 'You haven’t started yet.'
+              : progress.nextLessonId
+                ? `${progress.completedCount} of ${plural(progress.total, 'lesson')} read.`
+                : `You’ve read all ${plural(progress.total, 'lesson')}.`}
+          </p>
+          <div
+            className="mt-3 h-1.5 max-w-md overflow-hidden rounded-full bg-sunken"
+            role="progressbar"
+            aria-label="Lessons read"
+            aria-valuemin={0}
+            aria-valuemax={progress.total}
+            aria-valuenow={progress.completedCount}
+          >
+            <div className="h-full rounded-full bg-accent" style={{ width: `${(progress.completedCount / Math.max(1, progress.total)) * 100}%` }} />
+          </div>
+          {progress.nextLessonId && (
+            <Button asChild className="mt-4">
+              <Link href={`/lessons/${progress.nextLessonId}`}>{progress.completedCount === 0 ? 'Start the first lesson' : 'Continue'}</Link>
+            </Button>
+          )}
+          <p className="mt-3 text-sm text-ink-muted">Reading a lesson isn’t the same as mastering it. Practice and quizzes come next.</p>
+        </section>
+      )}
+
       {path.prerequisites.length > 0 && (
         <section aria-labelledby="before" className="mt-10">
           <h2 id="before" className="text-lg font-semibold">
@@ -116,15 +149,23 @@ export default async function PathPage({ params }: { params: Promise<{ id: strin
             <ol className="divide-y divide-line">
               {m.lessons.map((l, li) => {
                 lessonNumber++;
+                const read = progress?.byLesson.get(l.id) === 'completed';
                 return (
                   <li key={l.id} className="flex items-start justify-between gap-4 py-4">
                     <div className="flex min-w-0 gap-4">
-                      <span className="w-6 shrink-0 pt-0.5 text-right text-sm text-ink-muted tabular-nums" aria-hidden>
-                        {lessonNumber}
+                      <span className="flex w-6 shrink-0 justify-end pt-0.5 text-sm text-ink-muted tabular-nums" aria-hidden>
+                        {read ? <CircleCheck className="size-5 text-success" /> : lessonNumber}
                       </span>
                       <div className="min-w-0">
                         <p className="font-medium">
-                          {l.title}
+                          {draft ? (
+                            l.title
+                          ) : (
+                            <Link href={`/lessons/${l.id}`} className="underline-offset-4 hover:text-accent hover:underline">
+                              {l.title}
+                            </Link>
+                          )}
+                          {read && <span className="sr-only"> (read)</span>}
                           {l.kind !== 'lesson' && <Badge className="ml-2 align-middle">{LESSON_KIND_LABEL[l.kind]}</Badge>}
                         </p>
                         <p className="mt-0.5 text-sm text-ink-muted">About {formatMinutes(l.est_minutes)}</p>

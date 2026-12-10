@@ -44,7 +44,7 @@ test.describe('sign-in', () => {
 });
 
 test.describe('protected routes', () => {
-  for (const path of ['/home', '/goals', '/settings', '/onboarding', '/paths', '/paths/new', '/subjects']) {
+  for (const path of ['/home', '/goals', '/settings', '/onboarding', '/paths', '/paths/new', '/subjects', '/lessons/00000000-0000-4000-8000-000000000000']) {
     test(`${path} redirects signed-out visitors to sign-in`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL(new RegExp(`/sign-in\\?next=${encodeURIComponent(path).replace('/', '%2F')}$`));
@@ -60,6 +60,13 @@ test.describe('protected routes', () => {
     const res = await request.get('/api/generations/00000000-0000-4000-8000-000000000000', { maxRedirects: 0 });
     expect(res.status()).toBe(401);
     expect(res.headers()['cache-control']).toContain('no-store');
+  });
+
+  test('lesson APIs need a session and reject cross-site writes', async ({ request }) => {
+    const id = '00000000-0000-4000-8000-000000000000';
+    expect((await request.get(`/api/lessons/${id}/live`)).status()).toBe(401);
+    expect((await request.post(`/api/lessons/${id}/activity`, { data: { seconds: 10, position: 0 } })).status()).toBe(403);
+    expect((await request.post(`/api/lessons/${id}/activity`, { data: { seconds: 10, position: 0 }, headers: { origin: 'https://evil.example' } })).status()).toBe(403);
   });
 
   test('sign-out rejects cross-site posts', async ({ request }) => {

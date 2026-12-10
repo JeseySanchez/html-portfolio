@@ -41,3 +41,15 @@ with `aria-describedby`/`aria-invalid`), Input, Textarea, Select, Checkbox, Choi
 - Contrast meets WCAG 2.2 AA in both themes (checked with axe in e2e).
 - Visible focus ring (`--lm-focus`) on every interactive element.
 - AI-generated content is labelled (`Badge tone="accent"`: "AI-assisted").
+
+## Lesson reading surface (`.lm-lesson`)
+- Body in Newsreader (serif) by default, 1.125rem, line height 1.7, measure 66ch; headings in the
+  interface sans so structure scans quickly. The learner can switch to sans, change the measure
+  (56 / 66 / 80ch), use relaxed spacing (1.95) and change the app-wide text size (Reading settings).
+- Objectives sit above the lesson behind a highlighter-yellow rule: the brand mark, used once.
+- Callouts are a coloured rule with a quiet label, never icons or boxes inside boxes: Note and Tip use
+  the accent, Watch out uses danger, Example is neutral, Check yourself uses the highlighter yellow and
+  hides its answer in a `<details>`.
+- Code blocks: surface panel, Shiki light/dark themes following the app theme; tables scroll sideways in
+  a focusable region on small screens. KaTeX display math scrolls rather than overflowing.
+- Review page: `/design/lesson` (dev, or `LUMEN_DESIGN_GALLERY=true`), checked with axe in light and dark.

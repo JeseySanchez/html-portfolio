@@ -1,4 +1,5 @@
 import { generateCurriculumJob, CURRICULUM_JOB } from '../services/curriculum';
+import { generateLessonJob, LESSON_JOB } from '../services/lessons';
 import type { JobHandler } from './runner';
 
 export { JobError, runNextJob, type JobContext, type JobHandler, type RunnerOptions, type RunResult } from './runner';
@@ -6,4 +7,5 @@ export { JobError, runNextJob, type JobContext, type JobHandler, type RunnerOpti
 /** Every background job the worker knows how to run, keyed by job kind. */
 export const JOB_HANDLERS: Record<string, JobHandler> = {
   [CURRICULUM_JOB]: generateCurriculumJob,
+  [LESSON_JOB]: generateLessonJob,
 };

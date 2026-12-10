@@ -25,6 +25,10 @@ export interface ProfilesTable {
   updated_at: Generated<Date>;
 }
 
+export type ReadingFont = 'sans' | 'serif';
+export type ReadingWidth = 'narrow' | 'standard' | 'wide';
+export type ReadingSpacing = 'standard' | 'relaxed';
+
 export interface LearningPreferencesTable {
   user_id: string;
   explanation_style: Generated<ExplanationStyle>;
@@ -36,6 +40,9 @@ export interface LearningPreferencesTable {
   theme: Generated<ThemePreference>;
   desired_retention: Generated<number>;
   dashboard_layout: ColumnType<Record<string, unknown>, string | undefined, string>;
+  reading_font: Generated<ReadingFont>;
+  reading_width: Generated<ReadingWidth>;
+  reading_spacing: Generated<ReadingSpacing>;
   created_at: CreatedAt;
   updated_at: Generated<Date>;
 }
@@ -176,6 +183,7 @@ export interface GenerationJobsTable {
   created_at: CreatedAt;
   updated_at: Generated<Date>;
   finished_at: Date | null;
+  target_id: string | null;
 }
 
 export type PathStatus = 'draft' | 'active' | 'archived';
@@ -225,6 +233,39 @@ export interface LessonsTable {
   kind: Generated<LessonKind>;
   est_minutes: Generated<number>;
   created_at: CreatedAt;
+  current_version_id: string | null;
+}
+
+export type LessonVersionStatus = 'generating' | 'ready' | 'failed';
+export type LessonAdjustment = 'simpler' | 'deeper' | 'more_examples' | 'fresh';
+export interface LessonVersionsTable {
+  id: Generated<string>;
+  lesson_id: string;
+  path_id: string;
+  version: number;
+  status: Generated<LessonVersionStatus>;
+  content_md: Generated<string>;
+  adjustment: LessonAdjustment | null;
+  generated_by: Generated<'ai' | 'human'>;
+  prompt_id: string | null;
+  prompt_version: number | null;
+  model: string | null;
+  generation_job_id: string | null;
+  created_at: CreatedAt;
+  completed_at: Date | null;
+}
+
+export type LessonProgressStatus = 'in_progress' | 'completed';
+export interface LessonProgressTable {
+  user_id: string;
+  lesson_id: string;
+  path_id: string;
+  status: Generated<LessonProgressStatus>;
+  last_position: ColumnType<number, number | undefined, number>;
+  time_spent_sec: Generated<number>;
+  started_at: CreatedAt;
+  completed_at: Date | null;
+  updated_at: Generated<Date>;
 }
 
 export type BloomLevel = 'remember' | 'understand' | 'apply' | 'analyze' | 'evaluate' | 'create';
@@ -281,6 +322,8 @@ export interface Database {
   learning_objectives: LearningObjectivesTable;
   objective_concepts: ObjectiveConceptsTable;
   enrollments: EnrollmentsTable;
+  lesson_versions: LessonVersionsTable;
+  lesson_progress: LessonProgressTable;
   'auth.users': AuthUsersTable;
 }
 

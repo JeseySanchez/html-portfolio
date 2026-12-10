@@ -14,7 +14,7 @@
 | F5 | Subject catalogue | 2 | ⚠ | e2e (protected redirect) | `/subjects` with search, `/subjects/[slug]` with your goals and paths in that subject and a "Plan a path" link. Catalogue is the seeded subjects; no admin UI for adding subjects. Signed-in screens not screenshot-reviewed (needs auth stack). |
 | F6 | Concept graph data model | 2 | ⚠ | unit (cycle detection, property tests) + db (dedupe, read-only RLS) | `concepts` + `concept_edges`, shared per subject, append-only, kept acyclic (D-022). No embeddings yet, so near-duplicate concepts with different slugs are not merged. No graph UI (Phase 6). |
 | F7 | Learning-path generator + job queue | 2 | ⚠ | 13 unit (curriculum validation) + 14 service + 16 queue/RLS + 2 worker db tests; e2e (redirects, 401 status API) | Postgres job queue + `apps/worker` (D-021); request form (from a goal, subject or free topic), live progress with cancel, draft review (rename, reorder, remove), accept → enrolment, archive, delete. Limit: 3 plans, refilling 5 a day. **No live AI call made yet** (needs `ANTHROPIC_API_KEY`); tested with a scripted model. No placement diagnostic yet. Lessons are listed but can't be opened until F8. |
-| F8 | Lesson environment | 2 | ⬜ | | |
+| F8 | Lesson environment | 2 | ⚠ | 9 unit (state, prompt) + 7 renderer + 8 db (versions, RLS, progress) + 8 service tests with a streaming scripted model; e2e (renderer + axe light/dark, redirects, API auth/CSRF) | Lessons written on first open and shown as they're written (D-024); versioned rewrites (simpler / deeper / more examples / different angle); Markdown, KaTeX math, highlighted code, callouts and hidden-answer self-checks (D-025); reading time, resume position, mark as read (completes the enrolment); reading settings (typeface, line length, spacing, text size). **No live AI call made yet.** Not built: Mermaid diagrams (deferred), bookmarks and notes (F13), reporting a mistake in a lesson. Signed-in lesson page not screenshot-reviewed; the renderer is, at `/design/lesson`. |
 | F9 | Learner model (evidence & mastery) | 2b | ⬜ | | |
 | F10 | Assessments & grading | 2 | ⬜ | | |
 | F11 | Flashcards + FSRS | 2b | ⬜ | | |
@@ -40,6 +40,14 @@
 3. Watch the progress page; cancel works while the request is still queued. When it finishes, the draft opens.
 4. Rename, reorder and remove a module and a lesson; edit the path title. Start the path; edits are then locked.
 5. Stop the worker mid-generation and restart it: the job is reclaimed after the lock timeout and retried.
+
+## How to verify F8 locally
+1. With a started path (Phase 2A steps), open a lesson from the path page or Home. The text appears
+   within a few seconds and keeps growing; the page switches to the finished lesson when it's done.
+2. Check math, code and callouts render; open a "Check yourself" answer.
+3. Rewrite the lesson ("Simpler"): the old version stays until the new one replaces it.
+4. Change Reading settings; scroll halfway, leave, come back: "Continue where you left off" appears.
+5. Mark lessons as read; the path page and Home show progress, and the last one completes the path.
 
 ## Known gaps
 - Signed-in Playwright flows and screenshots (need Supabase Auth in CI: `supabase start` + Mailpit).
