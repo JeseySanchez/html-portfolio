@@ -74,6 +74,15 @@ from measured quality (the eval sets in §10), not assumed in advance.
   regenerated, A/B tested, and audited.
 - Prompts are reviewed like code; a prompt change requires its eval set (§10) to pass.
 
+### 2.1 Assessment prompts (F10)
+- `assessment@1` (`assessment_generation`): writes a question set from the lesson text (untrusted, in
+  `<lesson>` tags), its objectives and concept keys; a fixed type mix per kind; avoids recent stems.
+  Output is a flat structured schema validated and normalised in `domain/assessments.ts` (options are
+  shuffled server-side, so the model's answer position carries no signal); one repair turn.
+- `short-answer-grading@1` (`short_answer_grading`): judges the learner's answer (untrusted, in
+  `<learner_answer>`) against the question's own criteria, one verdict per criterion plus short feedback.
+  The score is computed in code from the verdicts, not taken from the model.
+
 ## 3. Context assembly ("context packets")
 
 The tutor and generators never get raw database dumps. A `ContextBuilder` assembles a bounded,

@@ -51,13 +51,17 @@ Conventions
 
 ## 3. Assessment
 
+Built in F10 (migration `20261214000001_assessments.sql`, D-027).
+
 | Table | Key columns | Notes |
 |---|---|---|
-| `assessments` MVP | `id`, `owner_id`, `path_id?`, `module_id?`, `lesson_id?`, `kind` (`diagnostic`,`quiz`,`module`,`practice_exam`), `title`, `time_limit_sec`, `generated_by`, `prompt_version` | |
-| `questions` MVP | `id`, `assessment_id`, `position`, `type` (`mcq`,`true_false`,`fill_blank`,`short_answer`,`long_form`,`scenario`,`coding`,`oral`), `body jsonb` (stem, options, correct answer, explanation), `rubric jsonb`, `difficulty`, `evidence_type` | |
-| `question_concepts` MVP | `question_id`, `concept_id`, `weight` | |
-| `assessment_attempts` MVP | `id`, `user_id`, `assessment_id`, `started_at`, `submitted_at`, `score numeric` | |
-| `responses` MVP | `id`, `attempt_id`, `question_id`, `answer jsonb`, `is_correct bool?`, `score numeric`, `confidence smallint?` (self-rated, for calibration), `grader` (`auto`,`ai`,`human`,`peer`), `feedback jsonb`, `latency_ms` | |
+| `assessments` | `id`, `owner_id`, `path_id`, `module_id`, `lesson_id?`, `kind` (`lesson_quiz` needs a lesson, `module_test` none), `title`, `question_count` (1–30), `generation_job_id` unique, `prompt_id`/`prompt_version`, `model` | One row per question set. Learner: select own. |
+| `questions` | `id`, `assessment_id`, `position`, `type` (`mcq`,`true_false`,`fill_blank`,`short_answer`), `prompt jsonb` (stem, options), `answer_key jsonb`, `explanation`, `difficulty` 1–3 | Learner column grant excludes `answer_key` and `explanation`. |
+| `question_concepts` | `question_id`, `concept_id` | Concepts the question tests (from lesson objectives). |
+| `assessment_attempts` | `id`, `user_id`, `assessment_id`, `status` (`in_progress`,`completed`), `score numeric(4,3)`, `correct_count`, `started_at`, `completed_at` | At most one open attempt per learner and set (partial unique index). |
+| `responses` | `id`, `attempt_id`, `question_id` (unique together), `answer jsonb`, `is_correct`, `score`, `grader` (`auto`,`ai`), `feedback`, `rubric_results jsonb`, `model`, `latency_ms` | Written once by the server. |
+
+Later types (long form, scenario, coding, oral), confidence ratings and timed exams are deferred (D-027).
 
 ## 4. Learner model (Learning Intelligence Engine)
 

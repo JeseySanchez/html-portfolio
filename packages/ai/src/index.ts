@@ -7,3 +7,4 @@ export { goalRefinementPrompt, GoalRefinementSchema, type GoalRefinement, type G
 export { curriculumPrompt, curriculumRepairTurn, CurriculumSchema, type CurriculumOutput, type CurriculumPromptInput } from './prompts/curriculum';
 export { lessonPrompt, targetWords, type LessonPromptInput, type LessonAdjustmentInput } from './prompts/lesson';
 export { buildTutorPayload, trimLessonForContext, tutorPrompt, TUTOR_MODES, TUTOR_HISTORY_TURNS, TUTOR_HISTORY_CHARS, type TutorMode, type TutorContextInput, type TutorHistoryTurn } from './prompts/tutor';
+export { assessmentPrompt, assessmentRepairTurn, AssessmentSchema, gradingPrompt, GradingSchema, type AssessmentOutput, type AssessmentPromptInput, type GradingOutput, type GradingPromptInput } from './prompts/assessment';

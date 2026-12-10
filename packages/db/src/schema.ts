@@ -301,6 +301,69 @@ export interface MessagesTable {
   created_at: CreatedAt;
 }
 
+export type AssessmentKind = 'lesson_quiz' | 'module_test';
+export interface AssessmentsTable {
+  id: Generated<string>;
+  owner_id: string;
+  path_id: string;
+  module_id: string;
+  lesson_id: string | null;
+  kind: AssessmentKind;
+  title: string;
+  question_count: number;
+  generated_by: Generated<'ai' | 'human'>;
+  generation_job_id: string | null;
+  prompt_id: string | null;
+  prompt_version: number | null;
+  model: string | null;
+  created_at: CreatedAt;
+}
+
+export type QuestionType = 'mcq' | 'true_false' | 'fill_blank' | 'short_answer';
+export interface QuestionsTable {
+  id: Generated<string>;
+  assessment_id: string;
+  position: number;
+  type: QuestionType;
+  prompt: Json;
+  answer_key: Json;
+  explanation: string;
+  difficulty: Generated<number>;
+}
+
+export interface QuestionConceptsTable {
+  question_id: string;
+  concept_id: string;
+}
+
+export type AttemptStatus = 'in_progress' | 'completed';
+export interface AssessmentAttemptsTable {
+  id: Generated<string>;
+  user_id: string;
+  assessment_id: string;
+  status: Generated<AttemptStatus>;
+  score: ColumnType<number | null, number | null | undefined, number | null>;
+  correct_count: number | null;
+  started_at: Generated<Date>;
+  completed_at: Date | null;
+}
+
+export interface ResponsesTable {
+  id: Generated<string>;
+  attempt_id: string;
+  question_id: string;
+  user_id: string;
+  answer: Json;
+  is_correct: boolean;
+  score: ColumnType<number, number, number>;
+  grader: 'auto' | 'ai';
+  feedback: string | null;
+  rubric_results: ColumnType<unknown, string | null | undefined, string | null>;
+  model: string | null;
+  latency_ms: number | null;
+  created_at: CreatedAt;
+}
+
 export type BloomLevel = 'remember' | 'understand' | 'apply' | 'analyze' | 'evaluate' | 'create';
 export interface LearningObjectivesTable {
   id: Generated<string>;
@@ -359,6 +422,11 @@ export interface Database {
   lesson_progress: LessonProgressTable;
   conversations: ConversationsTable;
   messages: MessagesTable;
+  assessments: AssessmentsTable;
+  questions: QuestionsTable;
+  question_concepts: QuestionConceptsTable;
+  assessment_attempts: AssessmentAttemptsTable;
+  responses: ResponsesTable;
   'auth.users': AuthUsersTable;
 }
 

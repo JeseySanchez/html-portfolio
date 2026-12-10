@@ -43,6 +43,30 @@ export async function collectUserData(db: Executor, userId: string) {
       .orderBy('created_at')
       .execute(),
   ]);
+  const [assessments, attempts, responses] = await Promise.all([
+    db.selectFrom('assessments').select(['id', 'path_id', 'module_id', 'lesson_id', 'kind', 'title', 'model', 'created_at']).where('owner_id', '=', userId).orderBy('created_at').execute(),
+    db.selectFrom('assessment_attempts').select(['id', 'assessment_id', 'status', 'score', 'correct_count', 'started_at', 'completed_at']).where('user_id', '=', userId).execute(),
+    db
+      .selectFrom('responses')
+      .select(['attempt_id', 'question_id', 'answer', 'is_correct', 'score', 'grader', 'feedback', 'created_at'])
+      .where('user_id', '=', userId)
+      .orderBy('created_at')
+      .execute(),
+  ]);
+  const questions =
+    assessments.length === 0
+      ? []
+      : await db
+          .selectFrom('questions')
+          .select(['id', 'assessment_id', 'position', 'type', 'prompt', 'answer_key', 'explanation'])
+          .where(
+            'assessment_id',
+            'in',
+            assessments.map((a) => a.id),
+          )
+          .orderBy('assessment_id')
+          .orderBy('position')
+          .execute();
   const [lessonProgress, lessonVersions] = await Promise.all([
     db
       .selectFrom('lesson_progress')
@@ -74,6 +98,11 @@ export async function collectUserData(db: Executor, userId: string) {
     generation_jobs: jobs,
     lesson_progress: lessonProgress,
     lesson_versions: lessonVersions,
+    assessments: assessments.map((a) => ({
+      ...a,
+      questions: questions.filter((q) => q.assessment_id === a.id),
+      attempts: attempts.filter((t) => t.assessment_id === a.id).map((t) => ({ ...t, responses: responses.filter((r) => r.attempt_id === t.id) })),
+    })),
     tutor_conversations: conversations.map((c) => ({ ...c, messages: messages.filter((m) => m.conversation_id === c.id) })),
   };
 }
@@ -91,6 +120,9 @@ export const EXPORTED_USER_TABLES = [
   'lesson_progress',
   'conversations',
   'messages',
+  'assessments',
+  'assessment_attempts',
+  'responses',
 ] as const;
 /** User-keyed tables deliberately excluded from export, with the reason. */
 export const NON_EXPORTED_USER_TABLES: Record<string, string> = {

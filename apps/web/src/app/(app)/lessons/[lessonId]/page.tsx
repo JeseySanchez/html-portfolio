@@ -1,10 +1,11 @@
 import 'katex/dist/katex.min.css';
-import { lessonsService, ServiceError } from '@lumen/core';
+import { assessmentsService, lessonsService, ServiceError } from '@lumen/core';
 import { Badge, Button, Notice } from '@lumen/ui';
 import { ChevronLeft, ChevronRight, CircleCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { QuizSection } from '@/components/assessments/quiz-section';
 import { CompleteLesson, ReadingSettingsDialog, RewriteLesson } from '@/components/lessons/lesson-controls';
 import { LessonLive } from '@/components/lessons/lesson-live';
 import { ReadingTracker } from '@/components/lessons/reading-tracker';
@@ -18,10 +19,12 @@ import { requireOnboardedUser } from '@/server/session';
 async function load(lessonId: string) {
   const { user } = await requireOnboardedUser();
   try {
-    return { view: await lessonsService.getLesson(serviceContext(), user.id, lessonId), closed: null };
+    const view = await lessonsService.getLesson(serviceContext(), user.id, lessonId);
+    const quizzes = view.content ? await assessmentsService.getScopeSummary(serviceContext(), user.id, { kind: 'lesson_quiz', lessonId }) : null;
+    return { view, quizzes, closed: null };
   } catch (error) {
     if (error instanceof ServiceError && error.code === 'not_found') notFound();
-    if (error instanceof ServiceError && error.code === 'conflict') return { view: null, closed: error.message };
+    if (error instanceof ServiceError && error.code === 'conflict') return { view: null, quizzes: null, closed: error.message };
     throw error;
   }
 }
@@ -39,7 +42,7 @@ const ADJUSTMENT_NOTE: Record<string, string> = {
 };
 
 export default async function LessonPage({ params }: { params: Promise<{ lessonId: string }> }) {
-  const { view, closed } = await load((await params).lessonId);
+  const { view, quizzes, closed } = await load((await params).lessonId);
   if (!view) {
     return (
       <Notice title="This lesson isn’t open yet" className="max-w-xl">
@@ -123,6 +126,15 @@ export default async function LessonPage({ params }: { params: Promise<{ lessonI
       )}
 
       <footer className="mt-14 border-t border-line pt-8">
+        {content && quizzes && (
+          <section id="quiz" aria-labelledby="quiz-heading" className="mb-10">
+            <h2 id="quiz-heading" className="text-lg font-semibold">
+              Check your understanding
+            </h2>
+            <p className="mt-1 mb-4 max-w-[60ch] text-sm text-ink-muted">Five questions on this lesson, with an explanation after each answer.</p>
+            <QuizSection scope={{ kind: 'lesson_quiz', lessonId: lesson.id }} pathId={path.id} summary={quizzes} canGenerate={canGenerate} />
+          </section>
+        )}
         {content && <CompleteLesson lessonId={lesson.id} completed={completed} nextTitle={next?.title ?? null} />}
         <nav aria-label="Lessons" className="mt-8 flex flex-wrap justify-between gap-4">
           {previous ? (

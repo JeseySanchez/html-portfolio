@@ -63,3 +63,15 @@ panel: full screen on phones, a 27rem right column on large screens with the pag
   0.9375rem, sans) with no bubble, so long explanations read like the lesson.
 - Modes are a row of radio chips above the box; the selected chip uses the accent fill.
 - Review page: `/design/tutor` (dev, or `LUMEN_DESIGN_GALLERY=true`), checked with axe in light and dark.
+
+## Quizzes and tests
+- One question at a time in a single reading column (68ch); answered questions stay above it, so the
+  page reads as a record of the attempt. Later questions are not shown until the current one is answered.
+- Options are full-width labels with a native radio; the checked option takes the accent tint. After
+  checking, the right option is green with a tick, a wrong choice red with a cross, and screen readers
+  hear "your answer" / "correct answer" (colour is never the only signal).
+- The verdict line, then "Why" (and "A strong answer" for short answers) in a sunken panel. Focus moves
+  to the newest verdict and to the result once, for keyboard and screen-reader users.
+- The result is a bordered panel: score, one sentence of advice, score by topic (weak topics in the
+  danger colour) and Retake / New questions.
+- Review page: `/design/assessment?state=start|progress|done`, checked with axe in light and dark.

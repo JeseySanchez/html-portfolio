@@ -1,14 +1,15 @@
-import { curriculumService, lessonsService, ServiceError } from '@lumen/core';
+import { assessmentsService, curriculumService, lessonsService, ServiceError } from '@lumen/core';
 import { levelName } from '@lumen/core/domain';
 import { Badge, Button } from '@lumen/ui';
 import { CircleCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { QuizSection } from '@/components/assessments/quiz-section';
 import { AcceptPathButton, ItemControls, PathTextEditor, RemovePathButton } from '@/components/paths/draft-controls';
 import { LESSON_KIND_LABEL, plural } from '@/lib/paths';
 import { formatMinutes } from '@/lib/time';
-import { serviceContext } from '@/server/context';
+import { aiEnabled, serviceContext } from '@/server/context';
 import { requireOnboardedUser } from '@/server/session';
 
 async function load(id: string) {
@@ -18,7 +19,15 @@ async function load(id: string) {
     throw error;
   });
   const progress = path.status === 'draft' ? null : await lessonsService.getPathProgress(serviceContext(), user.id, path);
-  return { path, progress, timeZone: profile.timezone };
+  const tests =
+    path.status === 'active'
+      ? new Map(
+          await Promise.all(
+            path.modules.map(async (m) => [m.id, await assessmentsService.getScopeSummary(serviceContext(), user.id, { kind: 'module_test', moduleId: m.id })] as const),
+          ),
+        )
+      : null;
+  return { path, progress, tests, timeZone: profile.timezone };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -27,7 +36,8 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function PathPage({ params }: { params: Promise<{ id: string }> }) {
-  const { path, progress, timeZone } = await load((await params).id);
+  const { path, progress, tests, timeZone } = await load((await params).id);
+  const canGenerate = aiEnabled();
   const draft = path.status === 'draft';
   const lessonCount = path.modules.reduce((n, m) => n + m.lessons.length, 0);
   let lessonNumber = 0;
@@ -189,6 +199,15 @@ export default async function PathPage({ params }: { params: Promise<{ id: strin
                 );
               })}
             </ol>
+            {tests?.get(m.id) && (
+              <section aria-labelledby={`test-${m.id}`} className="mt-2 rounded-panel bg-sunken px-4 py-4 sm:px-5">
+                <h3 id={`test-${m.id}`} className="font-medium">
+                  Module test
+                </h3>
+                <p className="mt-0.5 mb-3 text-sm text-ink-muted">Ten questions across this module’s lessons.</p>
+                <QuizSection scope={{ kind: 'module_test', moduleId: m.id }} pathId={path.id} summary={tests.get(m.id)!} canGenerate={canGenerate} compact />
+              </section>
+            )}
           </li>
         ))}
       </ol>

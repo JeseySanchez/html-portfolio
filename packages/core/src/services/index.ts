@@ -7,3 +7,5 @@ export * as catalogueService from './catalogue';
 export * as lessonsService from './lessons';
 export * as tutorService from './tutor';
 export type { TutorConversationView, TutorStreamEvent } from './tutor';
+export * as assessmentsService from './assessments';
+export type { AssessmentView, AssessmentScopeSummary, AssessmentScope } from './assessments';

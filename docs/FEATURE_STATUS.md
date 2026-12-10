@@ -16,7 +16,7 @@
 | F7 | Learning-path generator + job queue | 2 | ⚠ | 13 unit (curriculum validation) + 14 service + 16 queue/RLS + 2 worker db tests; e2e (redirects, 401 status API) | Postgres job queue + `apps/worker` (D-021); request form (from a goal, subject or free topic), live progress with cancel, draft review (rename, reorder, remove), accept → enrolment, archive, delete. Limit: 3 plans, refilling 5 a day. **No live AI call made yet** (needs `ANTHROPIC_API_KEY`); tested with a scripted model. No placement diagnostic yet. Lessons are listed but can't be opened until F8. |
 | F8 | Lesson environment | 2 | ⚠ | 9 unit (state, prompt) + 7 renderer + 8 db (versions, RLS, progress) + 8 service tests with a streaming scripted model; e2e (renderer + axe light/dark, redirects, API auth/CSRF) | Lessons written on first open and shown as they're written (D-024); versioned rewrites (simpler / deeper / more examples / different angle); Markdown, KaTeX math, highlighted code, callouts and hidden-answer self-checks (D-025); reading time, resume position, mark as read (completes the enrolment); reading settings (typeface, line length, spacing, text size). **No live AI call made yet.** Not built: Mermaid diagrams (deferred), bookmarks and notes (F13), reporting a mistake in a lesson. Signed-in lesson page not screenshot-reviewed; the renderer is, at `/design/lesson`. |
 | F9 | Learner model (evidence & mastery) | 2b | ⬜ | | |
-| F10 | Assessments & grading | 2 | ⬜ | | |
+| F10 | Assessments & grading | 2 | ⚠ | 5 unit (normalising, grading, summary) + 3 db (hidden answer keys, no learner writes) + 4 service tests with a scripted model (generation, repair, grading, limits); e2e on `/design/assessment` (answer form, verdicts, result, axe light/dark) + redirect | Lesson quizzes (5 questions) and module tests (10) written on request with live progress; multiple choice, true/false, fill in the blank, short answer; instant verdict, explanation and strong answer after each question; AI rubric grading for short answers; result by topic, retake, new question sets, earlier scores (D-027). **No live AI call made yet.** Not built: confidence ratings, timed exams, other question types, mastery evidence (F9). Signed-in pages not screenshot-reviewed; the quiz UI is, at `/design/assessment`. |
 | F11 | Flashcards + FSRS | 2b | ⬜ | | |
 | F12 | AI Tutor (lesson-scoped, 4 modes) | 2 | ⚠ | 5 prompt + 1 adapter (abort usage) unit tests; 3 db (ordering, stale replies, RLS: no forged or edited answers) + 4 service tests with a streaming scripted model (history, stop, failure, limits); e2e on `/design/tutor` with a mocked API (streaming, modes, quote, errors, feedback, clear, Escape, axe light/dark) + API auth/CSRF | Side panel on the lesson page (non-modal; full screen on phones; the page reflows beside it on large screens). Streaming answers with Stop; four modes; ask about selected lesson text; suggested starter questions; thumbs up/down; clear conversation; history kept per lesson (D-026). **No live AI call made yet.** Not built: tutor tools, mastery signals (F9), rolling summaries, moderation classifier. |
 | F13 | Notes & bookmarks | 2 | ⬜ | | |
@@ -55,6 +55,12 @@
 3. Select a sentence in the lesson while the panel is open, then ask "What does this mean?".
 4. Ask a long question and press Stop: the partial answer stays, marked as stopped.
 5. Reload: the conversation is still there. Rate an answer, then clear the conversation.
+
+## How to verify F10 locally
+1. Open a written lesson and choose **Make a 5-question quiz** under "Check your understanding". Progress shows while it's written.
+2. Take the quiz: each answer shows right or wrong, why, and (for short answers) which points you covered.
+3. Finish: the result shows your score by topic. Retake it, or ask for new questions.
+4. On the path page, make a module test once at least one lesson in the module is written.
 
 ## Known gaps
 - Signed-in Playwright flows and screenshots (need Supabase Auth in CI: `supabase start` + Mailpit).

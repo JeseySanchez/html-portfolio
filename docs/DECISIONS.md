@@ -176,3 +176,26 @@ Architecture Decision Records (lightweight). Status values: **Proposed** (awaiti
 - **Deferred:** tutor tools (`get_lesson_section`, `search_my_notes`, practice questions), the post-turn
   signal classifier and gap/misconception context (F9), a moderation classifier for learner text, and
   conversations outside a lesson.
+
+### D-027: Assessments are written on demand through the job queue; answer keys never reach the browser
+- **Status:** Accepted in F10. A lesson quiz (5 questions) or a module test (10, from the module's
+  written lessons) is written when the learner asks for one, as an `assessment.generate` job (D-021),
+  with live progress like lessons. Up to 5 question sets per lesson or module; each new set avoids the
+  stems of the last two. Limit `ai_assessment`: 6, refilling 20 a day. Output is validated (types,
+  option counts, concept keys from the lesson's objectives); one repair turn, then a retryable failure.
+- **Answer keys:** `questions.answer_key` and `explanation` have no learner column grant, so even the
+  public REST API can't read them. The server reveals the key and explanation of a question only after
+  the learner's response to it is stored. Learners have no write grant on any assessment table: attempts
+  and responses are written by service code, and a response can't be changed once stored.
+- **Grading:** multiple choice, true/false and fill-in-the-blank are graded deterministically
+  (normalised text, accepted alternatives, numeric tolerance). Short answers are graded by the model
+  against the question's own criteria (`short_answer_grading`, rate limit `ai_grading` 30 refilling
+  120 an hour) while the learner waits; the score is the share of criteria met, correct at 60%. If
+  grading fails nothing is stored and the learner can submit again.
+- **Feedback:** immediate, per question (verdict, why, a strong answer); the result shows score by
+  concept, weakest first. Pass mark 70%.
+- **Deferred:** confidence ratings (calibration), timed practice exams, the other question types in the
+  PRD (long form, scenario, coding, oral), diagnostics/placement, and turning responses into mastery
+  evidence. F9 will read evidence from `responses` + `question_concepts`; no separate evidence rows are
+  written yet.
+
