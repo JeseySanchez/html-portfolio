@@ -163,4 +163,5 @@ create policy "via path" on public.modules for select using (
 ## Migration policy
 - Forward-only SQL migrations in `supabase/migrations`, named `YYYYMMDDHHMMSS_description.sql`.
 - Each migration ships with its RLS policies and tests in the same PR.
-- Generated TypeScript types are committed (`packages/db/src/types.gen.ts`) and checked in CI for drift.
+- Phase 1 uses hand-written Kysely types (`packages/db/src/schema.ts`, D-017). From Phase 2, generated types are committed and checked in CI for drift.
+- DB tests run migrations on plain Postgres with a test-only auth shim (D-018): `TEST_DATABASE_URL=postgres://… pnpm test:db`.

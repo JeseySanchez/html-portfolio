@@ -1,0 +1,39 @@
+import type { Executor } from '../client';
+
+/**
+ * Collects everything we store about a user into a portable JSON-serialisable object.
+ * Extend this whenever a new user-owned table is added (checked by test/export-coverage).
+ */
+export async function collectUserData(db: Executor, userId: string) {
+  const [profile, preferences, goals, aiRequests, dataRequests] = await Promise.all([
+    db.selectFrom('profiles').selectAll().where('user_id', '=', userId).executeTakeFirst(),
+    db.selectFrom('learning_preferences').selectAll().where('user_id', '=', userId).executeTakeFirst(),
+    db.selectFrom('learning_goals').selectAll().where('user_id', '=', userId).orderBy('created_at').execute(),
+    db
+      .selectFrom('ai_requests')
+      .select(['feature', 'model', 'input_tokens', 'output_tokens', 'cost_usd', 'status', 'created_at'])
+      .where('user_id', '=', userId)
+      .orderBy('created_at')
+      .execute(),
+    db.selectFrom('data_requests').select(['kind', 'status', 'created_at', 'completed_at']).where('user_id', '=', userId).execute(),
+  ]);
+  return {
+    format: 'lumen-export',
+    version: 1,
+    exported_at: new Date().toISOString(),
+    profile: profile ?? null,
+    preferences: preferences ?? null,
+    learning_goals: goals,
+    ai_usage: aiRequests,
+    data_requests: dataRequests,
+  };
+}
+
+/** Tables holding user-owned rows that the export covers. */
+export const EXPORTED_USER_TABLES = ['profiles', 'learning_preferences', 'learning_goals', 'ai_requests', 'data_requests'] as const;
+/** User-keyed tables deliberately excluded from export, with the reason. */
+export const NON_EXPORTED_USER_TABLES: Record<string, string> = {
+  usage_quotas: 'derived billing counters',
+  rate_limit_buckets: 'transient abuse-protection state',
+  memberships: 'organization data, exported by the organization (Phase 6)',
+};

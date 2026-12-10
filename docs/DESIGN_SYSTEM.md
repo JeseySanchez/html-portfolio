@@ -1,0 +1,43 @@
+# Design System
+
+Source: `packages/ui/src/styles.css` (tokens) and `packages/ui/src/*.tsx` (components).
+Live gallery: `/design` (dev, or `LUMEN_DESIGN_GALLERY=true` in production).
+
+## Direction
+Lumen should feel like a well-kept study notebook: calm paper, clear ink, and one highlighter.
+- **One bold gesture: the highlighter (`Mark`).** A hand-drawn yellow highlight marks the single most important
+  thing on a screen (the current focus goal, the next action). Use it at most once per screen. It is never
+  decoration.
+- **Quiet everything else.** Hairline borders, restrained radius, no gradients, no drop-shadow cards.
+- **Two typefaces with distinct jobs.** Schibsted Grotesk for interface text; Newsreader (serif) for reading
+  (lessons, explanations, the highlighted sentence).
+
+## Tokens
+Defined as `--lm-*` CSS variables and exposed to Tailwind through `@theme inline` (`bg-paper`, `text-ink-muted`…).
+In raw CSS or inline styles use `var(--lm-*)`: `--color-*` variables exist only when the stylesheet references them.
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| paper | #f6f8f6 | #14201f | Page background |
+| ink | #172022 | #e6ecea | Body text |
+| accent | #236a5a (verdigris) | #7cc9b3 | Primary actions, links, focus |
+| mark | #f2d65a | #e2c34a | The highlighter only |
+| danger / success | red / green | lighter tints | Status only, always paired with text |
+
+Themes: `light`, `dark`, `system` (follows `prefers-color-scheme`), set from the learner's preferences on `<html data-theme>`.
+Text size: `--lm-font-scale` (0.85–1.5) scales the root font size. Motion: `prefers-reduced-motion` or the
+learner's "reduce motion" setting (`data-reduced-motion`) disables the highlight draw and dialog animations.
+
+Radius: 6px for controls, 10px for panels. Type scale follows a 1.2 ratio; display text uses tight tracking.
+
+## Components (`@lumen/ui`)
+Button (primary, secondary, ghost, danger, link; `pending` state), Field (wires label, hint and error to the control
+with `aria-describedby`/`aria-invalid`), Input, Textarea, Select, Checkbox, ChoiceGroup, Dialog, Notice
+(status/alert roles), Spinner, Skeleton, Badge, EmptyState, ErrorState, Mark.
+
+## Rules
+- Every async control has loading, success and error states; errors say what happened and what to do.
+- Empty states invite the next action; they never show fake data.
+- Contrast meets WCAG 2.2 AA in both themes (checked with axe in e2e).
+- Visible focus ring (`--lm-focus`) on every interactive element.
+- AI-generated content is labelled (`Badge tone="accent"`: "AI-assisted").

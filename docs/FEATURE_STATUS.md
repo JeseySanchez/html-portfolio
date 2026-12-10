@@ -5,12 +5,12 @@
 
 | ID | Feature | Phase | Status | Tests | Notes / known limitations |
 |---|---|---|---|---|---|
-| P0 | Product & architecture docs | 0 | ✅ | n/a | Awaiting owner decisions Q1–Q8 (DECISIONS.md) |
-| F0 | Monorepo, CI, tooling | 1 | ⬜ | | |
-| F1 | Design system & app shell | 1 | ⬜ | | |
-| F2 | Database foundation, RLS, auth | 1 | ⛔ | | Blocked on Q2 (Supabase project/hosting) for cloud; local dev can start |
-| F3 | AI layer (provider, ledger, quotas) | 1 | ⛔ | | Needs Anthropic API key (Q5); embeddings provider not needed until Phase 3 |
-| F4 | Onboarding & settings | 1 | ⬜ | | |
+| P0 | Product & architecture docs | 0 | ✅ | n/a | Owner approved Q1–Q8 on 2026-12-10 |
+| F0 | Monorepo, CI, tooling | 1 | ⚠ | lint, typecheck, unit, db, e2e | pnpm workspaces, strict TS, ESLint layer boundaries, Vitest (unit + db projects), Playwright, GitHub Actions. CI workflow written but not yet run on GitHub. |
+| F1 | Design system & app shell | 1 | ⚠ | axe (public pages, light + dark, desktop + mobile) | Tokens, light/dark/system themes, Button, Field/Input/Textarea/Select/Checkbox/ChoiceGroup, Dialog, Notice, Skeleton, Spinner, Badge, EmptyState, ErrorState, Mark; app shell with rail + mobile nav; gallery at `/design` (off in production unless `LUMEN_DESIGN_GALLERY=true`). Not built yet: Toast, Tabs (no screen needs them). Signed-in screens not yet screenshot-reviewed (needs auth stack). |
+| F2 | Database foundation, RLS, auth | 1 | ⚠ | 29 db tests (RLS isolation, protected columns, rate limits, quotas, cascade, export coverage) | Migrations + RLS verified on Postgres 16 with the auth shim (D-018). Magic-link and Google sign-in are implemented but **not verified end to end**: the local Supabase stack could not be started in the build sandbox. Google is hidden until `AUTH_GOOGLE_ENABLED=true`. |
+| F3 | AI layer (provider, ledger, quotas) | 1 | ⚠ | 10 unit + service tests with a scripted model | Anthropic adapter, prompt registry, `ai_requests` ledger, monthly budget, rate limit; first feature is goal refinement ("Draft my goal"). **No live call made yet**: needs `ANTHROPIC_API_KEY`. Without a key the AI control is hidden. |
+| F4 | Onboarding & settings | 1 | ⚠ | service tests (onboarding, goals, export, delete) | 3-step onboarding (18+ attestation, first goal, preferences), goals CRUD, settings (profile, preferences, theme, text size, motion, JSON export, account deletion). Signed-in e2e pending a running auth stack. |
 | F5 | Subject catalogue | 2 | ⬜ | | |
 | F6 | Concept graph data model | 2 | ⬜ | | |
 | F7 | Learning-path generator + job queue | 2 | ⬜ | | |
@@ -27,3 +27,15 @@
 | S1 | Mastery Studio & portfolio | 5 | ⬜ | | |
 | E1 | Knowledge graph UI, audio, community, educators | 6 | ⬜ | | |
 | X1 | Production readiness | 7 | ⬜ | | |
+
+## How to verify Phase 1 locally
+1. `supabase start`, copy keys into `apps/web/.env.local` (see README).
+2. `pnpm dev`, sign in with a magic link (emails appear in Mailpit at http://127.0.0.1:54324).
+3. Complete onboarding, add/edit/pause/delete a goal, change preferences, export and delete the account.
+4. With `ANTHROPIC_API_KEY` set, use "Draft my goal" on the goal form, then check the `ai_requests` row.
+
+## Known gaps carried into Phase 2
+- Signed-in Playwright flows (need Supabase Auth in CI: `supabase start` + Mailpit).
+- Generated DB types with a drift check (D-017).
+- Toast and Tabs components.
+- Queued data export (D-020).

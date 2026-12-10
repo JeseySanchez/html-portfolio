@@ -1,0 +1,226 @@
+/*
+ * Lumen design tokens. See docs/DESIGN_SYSTEM.md.
+ * Components use semantic tokens only (bg-paper, text-ink, border-line …), so themes switch by
+ * swapping variables. There are no per-component dark: overrides.
+ */
+@import '@fontsource-variable/schibsted-grotesk';
+@import '@fontsource-variable/newsreader/opsz.css';
+@import '@fontsource-variable/newsreader/opsz-italic.css';
+
+:root {
+  color-scheme: light;
+  --lm-paper: #f6f8f6;
+  --lm-surface: #ffffff;
+  --lm-sunken: #edf1ef;
+  --lm-ink: #172022;
+  --lm-ink-muted: #56625f;
+  --lm-ink-subtle: #65716e;
+  --lm-line: #dce3e0;
+  --lm-line-strong: #b9c4c0;
+  --lm-accent: #236a5a;
+  --lm-accent-hover: #1b5649;
+  --lm-accent-ink: #ffffff;
+  --lm-accent-soft: #e2efeb;
+  --lm-mark: #f2d65a;
+  --lm-mark-ink: #172022;
+  --lm-danger: #a5312a;
+  --lm-danger-soft: #f8e6e4;
+  --lm-success: #2a6b3d;
+  --lm-success-soft: #e3f1e6;
+  --lm-focus: #236a5a;
+  --lm-font-scale: 1;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --lm-paper: #14201f;
+  --lm-surface: #1a2928;
+  --lm-sunken: #102018;
+  --lm-ink: #e6ecea;
+  --lm-ink-muted: #a3b1ae;
+  --lm-ink-subtle: #93a29f;
+  --lm-line: #2b3c3a;
+  --lm-line-strong: #43585a;
+  --lm-accent: #7cc9b3;
+  --lm-accent-hover: #97d8c5;
+  --lm-accent-ink: #0f1a19;
+  --lm-accent-soft: #1f3a35;
+  --lm-mark: #e2c34a;
+  --lm-mark-ink: #172022;
+  --lm-danger: #f0958d;
+  --lm-danger-soft: #3a2220;
+  --lm-success: #8fd3a0;
+  --lm-success-soft: #1e3526;
+  --lm-focus: #9fe0cc;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-theme='system'] {
+    color-scheme: dark;
+    --lm-paper: #14201f;
+    --lm-surface: #1a2928;
+    --lm-sunken: #102018;
+    --lm-ink: #e6ecea;
+    --lm-ink-muted: #a3b1ae;
+    --lm-ink-subtle: #93a29f;
+    --lm-line: #2b3c3a;
+    --lm-line-strong: #43585a;
+    --lm-accent: #7cc9b3;
+    --lm-accent-hover: #97d8c5;
+    --lm-accent-ink: #0f1a19;
+    --lm-accent-soft: #1f3a35;
+    --lm-mark: #e2c34a;
+    --lm-mark-ink: #172022;
+    --lm-danger: #f0958d;
+    --lm-danger-soft: #3a2220;
+    --lm-success: #8fd3a0;
+    --lm-success-soft: #1e3526;
+    --lm-focus: #9fe0cc;
+  }
+}
+
+@theme inline {
+  --color-paper: var(--lm-paper);
+  --color-surface: var(--lm-surface);
+  --color-sunken: var(--lm-sunken);
+  --color-ink: var(--lm-ink);
+  --color-ink-muted: var(--lm-ink-muted);
+  --color-ink-subtle: var(--lm-ink-subtle);
+  --color-line: var(--lm-line);
+  --color-line-strong: var(--lm-line-strong);
+  --color-accent: var(--lm-accent);
+  --color-accent-hover: var(--lm-accent-hover);
+  --color-accent-ink: var(--lm-accent-ink);
+  --color-accent-soft: var(--lm-accent-soft);
+  --color-mark: var(--lm-mark);
+  --color-mark-ink: var(--lm-mark-ink);
+  --color-danger: var(--lm-danger);
+  --color-danger-soft: var(--lm-danger-soft);
+  --color-success: var(--lm-success);
+  --color-success-soft: var(--lm-success-soft);
+  --color-focus: var(--lm-focus);
+
+  --font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Newsreader Variable', ui-serif, Georgia, serif;
+
+  /* Type scale: a 1.2 ratio from a 16px base, with tightened display sizes. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.35;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.4375rem;
+  --text-xl--line-height: 1.3;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 1.2;
+  --text-3xl: 2.375rem;
+  --text-3xl--line-height: 1.1;
+  --text-display: 3.25rem;
+  --text-display--line-height: 1.02;
+
+  --radius-control: 6px;
+  --radius-panel: 10px;
+
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+@layer base {
+  html {
+    font-size: calc(100% * var(--lm-font-scale));
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: 'ss01', 'cv11';
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+    border-radius: 3px;
+  }
+  ::selection {
+    background: var(--color-mark);
+    color: var(--color-mark-ink);
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+    letter-spacing: -0.015em;
+  }
+  p {
+    text-wrap: pretty;
+  }
+}
+
+/* The highlighter mark: the identity's single bold gesture (see docs/DESIGN_SYSTEM.md). */
+@layer components {
+  .lm-mark {
+    position: relative;
+    isolation: isolate;
+    color: var(--color-mark-ink);
+    padding-inline: 0.15em;
+    margin-inline: -0.15em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    background-image: linear-gradient(
+      100deg,
+      transparent 0.3%,
+      var(--color-mark) 1.2%,
+      var(--color-mark) 98.6%,
+      transparent 99.5%
+    );
+    background-repeat: no-repeat;
+    background-size: 100% 78%;
+    background-position: 0 70%;
+    border-radius: 0.2em 0.45em 0.25em 0.5em;
+  }
+  .lm-mark[data-draw='true'] {
+    animation: lm-mark-draw 700ms var(--ease-out-quart) 250ms both;
+  }
+  @keyframes lm-mark-draw {
+    from {
+      background-size: 0% 78%;
+    }
+    to {
+      background-size: 100% 78%;
+    }
+  }
+  .lm-prose {
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
+    line-height: 1.7;
+    max-width: 68ch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+[data-reduced-motion='true'] *,
+[data-reduced-motion='true'] *::before,
+[data-reduced-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+@keyframes lm-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes lm-dialog-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}

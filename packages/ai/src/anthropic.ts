@@ -1,0 +1,177 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
+import type { z } from 'zod';
+import { FEATURE_ROUTES, type FeatureRoute } from './config';
+import { estimateCostUsd } from './pricing';
+import {
+  AiError,
+  type AiFeature,
+  type AiObserver,
+  type AiRequestRecord,
+  type AiUsage,
+  type PromptPayload,
+  type StructuredRequest,
+  type TextModel,
+  type TextStreamRequest,
+} from './types';
+
+/** Server-side refusal fallback (docs/AI_SYSTEM.md §1.2). */
+const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+
+export interface AnthropicTextModelOptions {
+  apiKey: string;
+  observer?: AiObserver;
+  routes?: Record<AiFeature, FeatureRoute>;
+  /** Injected in tests only. */
+  client?: Anthropic;
+}
+
+type FinalMessage = Anthropic.Beta.Messages.BetaMessage;
+
+export class AnthropicTextModel implements TextModel {
+  readonly provider = 'anthropic';
+  private readonly client: Anthropic;
+  private readonly routes: Record<AiFeature, FeatureRoute>;
+  private readonly observer: AiObserver | undefined;
+
+  constructor(options: AnthropicTextModelOptions) {
+    if (!options.client && !options.apiKey) throw new AiError('not_configured', 'Anthropic API key is not configured');
+    this.client = options.client ?? new Anthropic({ apiKey: options.apiKey });
+    this.routes = options.routes ?? FEATURE_ROUTES;
+    this.observer = options.observer;
+  }
+
+  async generateStructured<S extends z.ZodType>(req: StructuredRequest<S>): Promise<{ data: z.infer<S>; record: AiRequestRecord }> {
+    const route = this.routes[req.feature];
+    const started = Date.now();
+    let message: FinalMessage | undefined;
+    try {
+      // Streaming + finalMessage avoids HTTP timeouts on large outputs; the result is identical.
+      const stream = this.client.beta.messages.stream({
+        ...this.baseParams(route, req.payload, req.maxTokens),
+        output_config: { effort: route.effort, format: betaZodOutputFormat(req.schema) },
+      });
+      message = await stream.finalMessage();
+    } catch (error) {
+      await this.report(req, route.model, started, null, 'error', zeroUsage(), toAiError(error).code);
+      throw toAiError(error);
+    }
+
+    this.assertUsableStop(message, req, started);
+    const text = message.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
+    let parsed: z.ZodSafeParseResult<z.infer<S>>;
+    try {
+      parsed = req.schema.safeParse(JSON.parse(text));
+    } catch {
+      parsed = { success: false } as z.ZodSafeParseResult<z.infer<S>>;
+    }
+    if (!parsed.success) {
+      await this.report(req, message.model, started, message.stop_reason, 'invalid_output', usageOf(message), 'invalid_output');
+      throw new AiError('invalid_output', 'The AI returned output that did not match the expected format');
+    }
+    const record = await this.report(req, message.model, started, message.stop_reason, 'ok', usageOf(message), null);
+    return { data: parsed.data, record };
+  }
+
+  async *streamText(req: TextStreamRequest): AsyncIterable<string> {
+    const route = this.routes[req.feature];
+    const started = Date.now();
+    let message: FinalMessage;
+    try {
+      const stream = this.client.beta.messages.stream(
+        { ...this.baseParams(route, req.payload, req.maxTokens), output_config: { effort: route.effort } },
+        req.signal ? { signal: req.signal } : undefined,
+      );
+      for await (const event of stream) {
+        if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') yield event.delta.text;
+      }
+      message = await stream.finalMessage();
+    } catch (error) {
+      await this.report(req, route.model, started, null, 'error', zeroUsage(), toAiError(error).code);
+      throw toAiError(error);
+    }
+    this.assertUsableStop(message, req, started);
+    await this.report(req, message.model, started, message.stop_reason, 'ok', usageOf(message), null);
+  }
+
+  private baseParams(route: FeatureRoute, payload: PromptPayload, maxTokens: number | undefined) {
+    return {
+      model: route.model,
+      max_tokens: maxTokens ?? route.maxTokens,
+      // Stable system prompt first, cached; volatile content lives in messages (AI_SYSTEM.md §1.2).
+      system: [{ type: 'text' as const, text: payload.system, cache_control: { type: 'ephemeral' as const } }],
+      messages: payload.messages.map((m) => ({ role: m.role, content: m.content })),
+      betas: [FALLBACK_BETA],
+      fallbacks: 'default' as const,
+    };
+  }
+
+  /** Throws (after recording) when the response cannot be used. */
+  private assertUsableStop(message: FinalMessage, req: StructuredRequest<z.ZodType> | TextStreamRequest, started: number) {
+    if (message.stop_reason === 'refusal') {
+      void this.report(req, message.model, started, 'refusal', 'refused', usageOf(message), 'refused');
+      throw new AiError('refused', 'The AI declined this request');
+    }
+    if (message.stop_reason === 'max_tokens') {
+      void this.report(req, message.model, started, 'max_tokens', 'truncated', usageOf(message), 'truncated');
+      throw new AiError('truncated', 'The AI response was cut off before it finished', true);
+    }
+  }
+
+  private async report(
+    req: { feature: AiFeature; promptId: string; promptVersion: number },
+    model: string,
+    started: number,
+    stopReason: string | null,
+    status: AiRequestRecord['status'],
+    usage: AiUsage,
+    errorCode: string | null,
+  ): Promise<AiRequestRecord> {
+    const record: AiRequestRecord = {
+      feature: req.feature,
+      provider: this.provider,
+      model,
+      promptId: req.promptId,
+      promptVersion: req.promptVersion,
+      usage,
+      costUsd: estimateCostUsd(model, usage),
+      latencyMs: Date.now() - started,
+      stopReason,
+      status,
+      errorCode,
+    };
+    try {
+      await this.observer?.(record);
+    } catch (error) {
+      // Ledger failures must never break the learner's request; surface them in logs.
+      console.error('[ai] observer failed', error);
+    }
+    return record;
+  }
+}
+
+function zeroUsage(): AiUsage {
+  return { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+}
+
+function usageOf(message: FinalMessage): AiUsage {
+  const u = message.usage;
+  return {
+    inputTokens: u.input_tokens ?? 0,
+    outputTokens: u.output_tokens ?? 0,
+    cacheReadTokens: u.cache_read_input_tokens ?? 0,
+    cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
+  };
+}
+
+export function toAiError(error: unknown): AiError {
+  if (error instanceof AiError) return error;
+  if (error instanceof Anthropic.RateLimitError) return new AiError('rate_limited', 'The AI service is busy. Please try again shortly.', true);
+  if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError)
+    return new AiError('auth', 'The AI service rejected our credentials.');
+  if (error instanceof Anthropic.BadRequestError) return new AiError('bad_request', 'The AI service rejected the request.');
+  if (error instanceof Anthropic.InternalServerError) return new AiError('overloaded', 'The AI service is temporarily unavailable.', true);
+  if (error instanceof Anthropic.APIConnectionError) return new AiError('network', 'Could not reach the AI service.', true);
+  if (error instanceof Anthropic.APIError) return new AiError(error.status === 529 ? 'overloaded' : 'unknown', 'The AI service returned an error.', true);
+  return new AiError('unknown', 'Unexpected AI error.');
+}

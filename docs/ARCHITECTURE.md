@@ -80,7 +80,7 @@
 ├─ apps/
 │  ├─ web/                 Next.js app (UI, route handlers, server actions)
 │  │  └─ src/app/(auth) (app)/home academy lab library studio analytics settings
-│  └─ worker/              queue consumer; registers job handlers from packages/core/jobs
+│  └─ worker/              (Phase 2) queue consumer; registers job handlers from packages/core/jobs
 ├─ packages/
 │  ├─ core/
 │  │  ├─ domain/           PURE: fsrs/, mastery/, gaps/, next-action/, curriculum/ types & rules
@@ -88,7 +88,7 @@
 │  │  └─ jobs/             job definitions & handlers (payload Zod schemas)
 │  ├─ ai/                  provider interfaces, Anthropic + Voyage adapters, prompt registry,
 │  │                        structured-output schemas, RAG retrieval, citation validation
-│  ├─ db/                  Kysely client, generated types, repositories, RLS-aware session helpers
+│  ├─ db/                  Kysely client, schema types, repositories, RLS-aware session helpers
 │  ├─ ui/                  design tokens, primitives, composite components
 │  └─ config/              shared tsconfig, eslint, env schema (Zod-validated)
 ├─ supabase/
@@ -179,3 +179,14 @@ batches → `document_chunks` (text, page, heading path, char offsets, embedding
 ## 9. Environments
 `local` (Supabase CLI in Docker + `pnpm dev`) → `preview` (per-PR Vercel + Supabase branch) → `production`.
 CI: typecheck, lint, unit tests, RLS tests, Playwright smoke on preview.
+
+## Phase 1 implementation notes (2026-12-10)
+- **What exists:** `apps/web`, `packages/{core,ai,db,ui}`, `supabase/migrations`, `e2e/`. `apps/worker` arrives with the first job (Phase 2).
+- **Request path:** `src/proxy.ts` (session refresh, CSP nonce, signed-out redirect) → server component or server action →
+  `packages/core/services` → `packages/db` repositories inside `asUser()` (RLS) → Postgres. See D-015, D-016.
+- **Import boundaries** are enforced by ESLint (`eslint.config.mjs`): pages and actions cannot import `@lumen/db`;
+  components cannot import services; `domain` imports nothing with side effects.
+- **Forms** submit through server actions via `useFormAction` (keeps typed values after a validation error, which React 19
+  form actions would otherwise reset). Every action re-validates with the same Zod schema the client uses.
+- **AI:** see D-019 and AI_SYSTEM.md. The API key is read only on the server (`src/server/env.ts`, `server-only`).
+- **Design system:** see DESIGN_SYSTEM.md.

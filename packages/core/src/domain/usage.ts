@@ -1,0 +1,24 @@
+/**
+ * Usage protection policy (PRD M15). Numbers are conservative defaults pending pricing (Q8).
+ * Rate limits stop bursts; the monthly budget caps a single user's AI cost.
+ */
+export type RateLimitedAction = 'ai_goal_refinement' | 'ai_generation' | 'ai_tutor' | 'data_export';
+
+export const RATE_LIMITS: Record<RateLimitedAction, { capacity: number; refillPerSecond: number }> = {
+  ai_goal_refinement: { capacity: 10, refillPerSecond: 10 / 3600 }, // 10 per hour
+  ai_generation: { capacity: 20, refillPerSecond: 20 / 3600 },
+  ai_tutor: { capacity: 30, refillPerSecond: 60 / 3600 },
+  data_export: { capacity: 3, refillPerSecond: 3 / 86400 }, // 3 per day
+};
+
+/** Monthly AI spend budget per learner in USD (provider cost, not price). */
+export const DEFAULT_MONTHLY_AI_BUDGET_USD = 5;
+
+/** First day of the UTC month containing `now`, as YYYY-MM-DD. */
+export function quotaPeriodStart(now: Date): string {
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-01`;
+}
+
+export function isOverBudget(used: number, limit: number): boolean {
+  return used >= limit;
+}

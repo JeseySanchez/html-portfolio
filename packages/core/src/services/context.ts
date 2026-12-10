@@ -1,0 +1,40 @@
+import type { AiObserver, TextModel } from '@lumen/ai';
+import type { Db } from '@lumen/db';
+
+export interface ServiceContext {
+  db: Db;
+  /** Builds a text model whose requests are reported to `observer`. Null when AI is not configured. */
+  createTextModel: ((observer: AiObserver) => TextModel) | null;
+  now: () => Date;
+}
+
+export type ServiceErrorCode =
+  | 'validation'
+  | 'not_found'
+  | 'not_onboarded'
+  | 'rate_limited'
+  | 'quota_exceeded'
+  | 'ai_unavailable'
+  | 'ai_failed'
+  | 'conflict';
+
+export class ServiceError extends Error {
+  constructor(
+    public readonly code: ServiceErrorCode,
+    message: string,
+    public readonly fieldErrors?: Record<string, string[]>,
+  ) {
+    super(message);
+    this.name = 'ServiceError';
+  }
+}
+
+/** Converts a Zod failure into a ServiceError with per-field messages. */
+export function validationError(issues: { path: PropertyKey[]; message: string }[]): ServiceError {
+  const fieldErrors: Record<string, string[]> = {};
+  for (const issue of issues) {
+    const key = issue.path.map(String).join('.') || '_form';
+    (fieldErrors[key] ??= []).push(issue.message);
+  }
+  return new ServiceError('validation', 'Please correct the highlighted fields.', fieldErrors);
+}

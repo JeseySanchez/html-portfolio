@@ -1,0 +1,42 @@
+{
+  "name": "lumen",
+  "private": true,
+  "packageManager": "pnpm@10.0.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @lumen/web dev",
+    "build": "pnpm --filter @lumen/web build",
+    "typecheck": "pnpm -r --parallel typecheck && tsc -p e2e && tsc -p supabase/tests",
+    "lint": "eslint .",
+    "test": "vitest run --project unit",
+    "test:watch": "vitest",
+    "test:db": "vitest run --project db",
+    "e2e": "playwright test --trace off",
+    "format": "prettier --write .",
+    "test:all": "vitest run"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@next/eslint-plugin-next": "16.5.1",
+    "@playwright/test": "1.65.2",
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "fast-check": "^4.11.0",
+    "pg": "^8.23.1",
+    "prettier": "^3.10.2",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  },
+  "type": "module"
+}

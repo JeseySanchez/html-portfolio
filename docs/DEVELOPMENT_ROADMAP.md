@@ -57,7 +57,7 @@ Each milestone ends with: features verified end-to-end, tests green, responsive 
 - [x] Dependency map & milestones
 - [ ] **Owner sign-off on open decisions (DECISIONS.md Q1–Q8)**
 
-### Phase 1: Foundation (MVP part 1)
+### Phase 1: Foundation (MVP part 1): built, pending live auth/AI verification (see FEATURE_STATUS.md)
 | ID | Deliverable | Done when |
 |---|---|---|
 | F0 | pnpm monorepo, strict TS, ESLint boundaries, Vitest, Playwright, GitHub Actions CI, Zod env schema | CI green on an empty app; boundary lint fails when violated |

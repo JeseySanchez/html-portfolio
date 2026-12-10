@@ -1,0 +1,99 @@
+import type { z } from 'zod';
+
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
+/** Product features that call an AI model. Routing, quotas and the ledger are keyed by feature. */
+export type AiFeature =
+  | 'goal_refinement'
+  | 'curriculum_generation'
+  | 'lesson_generation'
+  | 'tutor_chat'
+  | 'assessment_generation'
+  | 'short_answer_grading'
+  | 'flashcard_generation'
+  | 'tutor_signal_classifier';
+
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface PromptPayload {
+  /** Stable instructions. Placed first and cached. Never contains user-supplied text. */
+  system: string;
+  messages: ChatTurn[];
+}
+
+export interface AiUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+}
+
+/** What every adapter reports per request, for the ledger (no prompt content). */
+export interface AiRequestRecord {
+  feature: AiFeature;
+  provider: string;
+  model: string;
+  promptId: string;
+  promptVersion: number;
+  usage: AiUsage;
+  costUsd: number;
+  latencyMs: number;
+  stopReason: string | null;
+  status: 'ok' | 'error' | 'refused' | 'truncated' | 'invalid_output';
+  errorCode: string | null;
+}
+
+export type AiErrorCode =
+  | 'not_configured'
+  | 'refused'
+  | 'truncated'
+  | 'invalid_output'
+  | 'rate_limited'
+  | 'overloaded'
+  | 'auth'
+  | 'bad_request'
+  | 'network'
+  | 'unknown';
+
+export class AiError extends Error {
+  constructor(
+    public readonly code: AiErrorCode,
+    message: string,
+    public readonly retryable = false,
+  ) {
+    super(message);
+    this.name = 'AiError';
+  }
+}
+
+export interface StructuredRequest<S extends z.ZodType> {
+  feature: AiFeature;
+  promptId: string;
+  promptVersion: number;
+  payload: PromptPayload;
+  schema: S;
+  maxTokens?: number;
+}
+
+export interface TextStreamRequest {
+  feature: AiFeature;
+  promptId: string;
+  promptVersion: number;
+  payload: PromptPayload;
+  maxTokens?: number;
+  signal?: AbortSignal;
+}
+
+/** Called once per request with metadata for the ledger. Implemented by the services layer. */
+export type AiObserver = (record: AiRequestRecord) => void | Promise<void>;
+
+export interface TextModel {
+  readonly provider: string;
+  /** JSON output validated against `schema`. Throws AiError on refusal, truncation or invalid output. */
+  generateStructured<S extends z.ZodType>(req: StructuredRequest<S>): Promise<{ data: z.infer<S>; record: AiRequestRecord }>;
+  /** Streams text deltas. The final record is delivered to the observer when the stream ends. */
+  streamText(req: TextStreamRequest): AsyncIterable<string>;
+}
