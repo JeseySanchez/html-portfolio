@@ -1,11 +1,12 @@
 import 'katex/dist/katex.min.css';
-import { assessmentsService, lessonsService, ServiceError } from '@lumen/core';
+import { assessmentsService, lessonsService, notesService, ServiceError } from '@lumen/core';
 import { Badge, Button, Notice } from '@lumen/ui';
 import { ChevronLeft, ChevronRight, CircleCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { QuizSection } from '@/components/assessments/quiz-section';
+import { AddNoteButton, BookmarkButton, LessonNotes } from '@/components/notes/notes-controls';
 import { CompleteLesson, ReadingSettingsDialog, RewriteLesson } from '@/components/lessons/lesson-controls';
 import { LessonLive } from '@/components/lessons/lesson-live';
 import { ReadingTracker } from '@/components/lessons/reading-tracker';
@@ -20,11 +21,16 @@ async function load(lessonId: string) {
   const { user } = await requireOnboardedUser();
   try {
     const view = await lessonsService.getLesson(serviceContext(), user.id, lessonId);
-    const quizzes = view.content ? await assessmentsService.getScopeSummary(serviceContext(), user.id, { kind: 'lesson_quiz', lessonId }) : null;
-    return { view, quizzes, closed: null };
+    const [quizzes, notes] = view.content
+      ? await Promise.all([
+          assessmentsService.getScopeSummary(serviceContext(), user.id, { kind: 'lesson_quiz', lessonId }),
+          notesService.getLessonNotes(serviceContext(), user.id, lessonId),
+        ])
+      : [null, null];
+    return { view, quizzes, notes, closed: null };
   } catch (error) {
     if (error instanceof ServiceError && error.code === 'not_found') notFound();
-    if (error instanceof ServiceError && error.code === 'conflict') return { view: null, quizzes: null, closed: error.message };
+    if (error instanceof ServiceError && error.code === 'conflict') return { view: null, quizzes: null, notes: null, closed: error.message };
     throw error;
   }
 }
@@ -42,7 +48,7 @@ const ADJUSTMENT_NOTE: Record<string, string> = {
 };
 
 export default async function LessonPage({ params }: { params: Promise<{ lessonId: string }> }) {
-  const { view, quizzes, closed } = await load((await params).lessonId);
+  const { view, quizzes, notes, closed } = await load((await params).lessonId);
   if (!view) {
     return (
       <Notice title="This lesson isn’t open yet" className="max-w-xl">
@@ -109,6 +115,12 @@ export default async function LessonPage({ params }: { params: Promise<{ lessonI
           <div className="mt-8 flex flex-wrap items-center gap-2 border-y border-line py-2">
             <ReadingSettingsDialog settings={reading} />
             <TutorPanel lessonId={lesson.id} lessonTitle={lesson.title} articleId="lesson-body" />
+            {notes && (
+              <>
+                <AddNoteButton articleId="lesson-body" />
+                <BookmarkButton lessonId={lesson.id} articleId="lesson-body" bookmark={notes.bookmark} />
+              </>
+            )}
             {canGenerate && view.canRewrite && !busy && <RewriteLesson lessonId={lesson.id} />}
             <p className="ml-auto text-xs text-ink-muted">
               Written with AI{content.version > 1 ? `, version ${content.version}` : ''}. It can contain mistakes.
@@ -126,6 +138,7 @@ export default async function LessonPage({ params }: { params: Promise<{ lessonI
       )}
 
       <footer className="mt-14 border-t border-line pt-8">
+        {content && notes && <LessonNotes lessonId={lesson.id} notes={notes.notes} />}
         {content && quizzes && (
           <section id="quiz" aria-labelledby="quiz-heading" className="mb-10">
             <h2 id="quiz-heading" className="text-lg font-semibold">

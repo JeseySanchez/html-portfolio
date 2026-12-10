@@ -3,7 +3,7 @@ import rehypeShikiFromHighlighter from '@shikijs/rehype/core';
 import { MarkdownAsync } from 'react-markdown';
 import { createHighlighter, type Highlighter } from 'shiki';
 import { markdownComponents } from './components';
-import { rehypeMath, remarkPlugins } from './plugins';
+import { rehypeHeadingIds, rehypeMath, remarkPlugins } from './plugins';
 
 let highlighter: Promise<Highlighter> | undefined;
 /** One highlighter per server process; languages load on first use. */
@@ -19,6 +19,7 @@ export async function LessonMarkdown({ markdown }: { markdown: string }) {
     <MarkdownAsync
       remarkPlugins={remarkPlugins}
       rehypePlugins={[
+        rehypeHeadingIds,
         ...rehypeMath,
         [
           rehypeShikiFromHighlighter,

@@ -46,8 +46,8 @@ Conventions
 | `objective_concepts` MVP | `objective_id`, `concept_id` | |
 | `enrollments` MVP | `id`, `user_id`, `path_id`, `status`, `started_at`, `target_date`, `schedule jsonb` | |
 | `lesson_progress` MVP | PK `(user_id, lesson_id)`, `path_id`, `status` (`in_progress`,`completed`; no row = not started), `last_position numeric 0–1` (scroll share), `time_spent_sec`, `started_at`, `completed_at` | **Completion is not mastery.** Own rows only, for lessons in a visible path. |
-| `bookmarks` MVP | `id`, `user_id`, `target_type`, `target_id`, `anchor jsonb`, `note` | Polymorphic target with a check on type. |
-| `notes` MVP | `id`, `user_id`, `title`, `body_md`, `lesson_id?`, `notebook_id?`, `concept_ids uuid[]` | Annotations and free notes. |
+| `bookmarks` (F13) | `id`, `user_id`, `lesson_id`, `path_id`, `section_id?` (heading id, `^[a-z0-9-]{1,120}$`), `section_title?`, `created_at`, `updated_at` | One per lesson (`unique (user_id, lesson_id)`); it remembers the section being read. Learner-written (RLS: own rows, lessons they can read). Max 2,000 per learner. |
+| `notes` (F13) | `id`, `user_id`, `lesson_id`, `path_id`, `body` (Markdown, 1–20,000 chars), `quote?` (selected lesson text, ≤1,000), `section_id?`, `section_title?`, `created_at`, `updated_at` | Learner-written; after writing only `body` can change. Max 200 per lesson (service), 5,000 per learner (trigger). Free notes, notebook notes and concept links arrive with the Research Lab (D-028). |
 
 ## 3. Assessment
 

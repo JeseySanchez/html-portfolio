@@ -75,7 +75,7 @@ Each milestone ends with: features verified end-to-end, tests green, responsive 
 | F8 | Lesson environment: streaming generation, versioning, rendering (MD, KaTeX, code; Mermaid deferred, D-025), progress, reading prefs |
 | F12 | Tutor side panel, 4 modes, persistent conversations, context packets, prompt caching (built; D-026) |
 | F10 | Assessment generation, MCQ/TF/fill-in/short-answer, auto + AI rubric grading, feedback (built; D-027) |
-| F13 | Notes and bookmarks in lessons |
+| F13 | Notes and bookmarks in lessons (built; D-028) |
 
 ### Phase 2b: Minimal intelligence engine (completes the MVP)
 | ID | Deliverable |

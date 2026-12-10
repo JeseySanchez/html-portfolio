@@ -7,3 +7,4 @@ export * from './curriculum';
 export * from './lessons';
 export * from './tutor';
 export * from './assessments';
+export * from './notes';

@@ -26,8 +26,8 @@ export const markdownComponents: Components = {
       </div>
     );
   },
-  h1({ children }) {
+  h1({ children, id }) {
     // The page already has the lesson title as its h1.
-    return <h2>{children}</h2>;
+    return <h2 id={id}>{children}</h2>;
   },
 };

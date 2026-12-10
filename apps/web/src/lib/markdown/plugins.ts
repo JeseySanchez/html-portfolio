@@ -1,3 +1,5 @@
+import { HeadingSlugger } from '@lumen/core/domain';
+import type { Element, Root, RootContent } from 'hast';
 import type { Options } from 'react-markdown';
 import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
@@ -18,4 +20,28 @@ export function safeUrl(url: string): string | null {
   } catch {
     return null;
   }
+}
+
+function textOf(node: RootContent | Root): string {
+  if (node.type === 'text') return node.value;
+  if ('children' in node) return node.children.map((c) => textOf(c as RootContent)).join('');
+  return '';
+}
+
+/**
+ * Gives every section heading a stable id ("s-the-median"), so notes and bookmarks can link back
+ * to the section and the reader can jump to it. Ids are computed from the heading text, in order.
+ */
+export function rehypeHeadingIds() {
+  return (tree: Root) => {
+    const slugger = new HeadingSlugger();
+    const visit = (node: Root | Element) => {
+      for (const child of node.children) {
+        if (child.type !== 'element') continue;
+        if (/^h[1-3]$/.test(child.tagName)) child.properties = { ...child.properties, id: slugger.slug(textOf(child)) };
+        else visit(child);
+      }
+    };
+    visit(tree);
+  };
 }

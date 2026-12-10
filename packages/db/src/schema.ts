@@ -427,7 +427,33 @@ export interface Database {
   question_concepts: QuestionConceptsTable;
   assessment_attempts: AssessmentAttemptsTable;
   responses: ResponsesTable;
+  notes: NotesTable;
+  bookmarks: BookmarksTable;
   'auth.users': AuthUsersTable;
+}
+
+export interface NotesTable {
+  id: Generated<string>;
+  user_id: string;
+  lesson_id: string;
+  path_id: string;
+  body: string;
+  quote: string | null;
+  section_id: string | null;
+  section_title: string | null;
+  created_at: CreatedAt;
+  updated_at: Generated<Date>;
+}
+
+export interface BookmarksTable {
+  id: Generated<string>;
+  user_id: string;
+  lesson_id: string;
+  path_id: string;
+  section_id: string | null;
+  section_title: string | null;
+  created_at: CreatedAt;
+  updated_at: Generated<Date>;
 }
 
 export type { Json };

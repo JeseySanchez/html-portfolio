@@ -9,3 +9,5 @@ export * as tutorService from './tutor';
 export type { TutorConversationView, TutorStreamEvent } from './tutor';
 export * as assessmentsService from './assessments';
 export type { AssessmentView, AssessmentScopeSummary, AssessmentScope } from './assessments';
+export * as notesService from './notes';
+export type { LessonNotesView, NotesListView } from './notes';

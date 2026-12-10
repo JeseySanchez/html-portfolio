@@ -37,6 +37,7 @@
     line-height: 1.25;
     color: var(--color-ink);
   }
+  .lm-lesson :is(h2, h3) { scroll-margin-top: 5rem; }
   .lm-lesson h2 { font-size: 1.375em; margin: 2.2em 0 0.6em; }
   .lm-lesson h3 { font-size: 1.125em; margin: 1.8em 0 0.4em; }
   .lm-lesson h4,
@@ -159,3 +160,4 @@
     padding-right: 27rem;
   }
 }
+

@@ -199,3 +199,23 @@ Architecture Decision Records (lightweight). Status values: **Proposed** (awaiti
   evidence. F9 will read evidence from `responses` + `question_concepts`; no separate evidence rows are
   written yet.
 
+### D-028: Notes and bookmarks are written by the learner directly, anchored to lesson headings
+- **Status:** Accepted in F13. Notes and bookmarks are the learner's own words, so unlike tutor answers
+  and quiz responses (D-026, D-027) the learner may insert, edit and delete them through RLS: own rows
+  only, and only on lessons they can read. Column grants keep a note's quote and section fixed after
+  writing (only the body can be edited). A trigger caps rows per learner (5,000 notes, 2,000
+  bookmarks) so a script can't fill the table through the public REST API; the service also caps
+  notes per lesson at 200.
+- **Anchors:** lesson headings get ids from their text (`s-the-median`, repeats numbered `-2`, `-3`)
+  when the lesson is rendered. A note stores the heading it was written under and, optionally, the
+  passage the learner selected (as text, not offsets). Text survives a lesson rewrite (D-024), where
+  character offsets would not; if a rewrite drops a heading, the link falls back to the lesson top.
+  Inline highlights painted onto the lesson text are **deferred**: they need offsets that survive
+  rewrites.
+- **Bookmarks:** one per lesson, moved to the section being read each time it is set; a bookmark
+  list per lesson was more than the MVP needs.
+- **Search:** case-insensitive substring match over the learner's own notes (body, quote, lesson
+  title), which finds partial words. Full-text or semantic search joins the Personal Library (Phase 4).
+- **Rendering:** note bodies use the same safe Markdown renderer as tutor answers (no raw HTML,
+  KaTeX math).
+

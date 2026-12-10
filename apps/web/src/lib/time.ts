@@ -23,3 +23,7 @@ export function formatMinutes(total: number): string {
 export function formatDate(iso: string): string {
   return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
 }
+
+const shortDate = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+/** "8 Dec 2026" (UTC, so server and browser render the same text). */
+export const formatShortDate = (d: Date | string) => shortDate.format(new Date(d));

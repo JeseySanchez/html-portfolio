@@ -43,6 +43,10 @@ export async function collectUserData(db: Executor, userId: string) {
       .orderBy('created_at')
       .execute(),
   ]);
+  const [notes, bookmarks] = await Promise.all([
+    db.selectFrom('notes').select(['id', 'lesson_id', 'path_id', 'body', 'quote', 'section_id', 'section_title', 'created_at', 'updated_at']).where('user_id', '=', userId).orderBy('created_at').execute(),
+    db.selectFrom('bookmarks').select(['id', 'lesson_id', 'path_id', 'section_id', 'section_title', 'created_at', 'updated_at']).where('user_id', '=', userId).orderBy('created_at').execute(),
+  ]);
   const [assessments, attempts, responses] = await Promise.all([
     db.selectFrom('assessments').select(['id', 'path_id', 'module_id', 'lesson_id', 'kind', 'title', 'model', 'created_at']).where('owner_id', '=', userId).orderBy('created_at').execute(),
     db.selectFrom('assessment_attempts').select(['id', 'assessment_id', 'status', 'score', 'correct_count', 'started_at', 'completed_at']).where('user_id', '=', userId).execute(),
@@ -103,6 +107,8 @@ export async function collectUserData(db: Executor, userId: string) {
       questions: questions.filter((q) => q.assessment_id === a.id),
       attempts: attempts.filter((t) => t.assessment_id === a.id).map((t) => ({ ...t, responses: responses.filter((r) => r.attempt_id === t.id) })),
     })),
+    notes,
+    bookmarks,
     tutor_conversations: conversations.map((c) => ({ ...c, messages: messages.filter((m) => m.conversation_id === c.id) })),
   };
 }
@@ -123,6 +129,8 @@ export const EXPORTED_USER_TABLES = [
   'assessments',
   'assessment_attempts',
   'responses',
+  'notes',
+  'bookmarks',
 ] as const;
 /** User-keyed tables deliberately excluded from export, with the reason. */
 export const NON_EXPORTED_USER_TABLES: Record<string, string> = {

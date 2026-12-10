@@ -75,3 +75,16 @@ panel: full screen on phones, a 27rem right column on large screens with the pag
 - The result is a bordered panel: score, one sentence of advice, score by topic (weak topics in the
   danger colour) and Retake / New questions.
 - Review page: `/design/assessment?state=start|progress|done`, checked with axe in light and dark.
+
+## Notes and bookmarks
+- "Add note" and "Bookmark" sit in the lesson toolbar beside the tutor. Bookmark is a toggle
+  (`aria-pressed`); when set, the bookmarked section's name follows it as a link.
+- Notes live under the lesson ("Your notes") as quiet cards: section and date in small type, the
+  quoted passage behind the highlighter rule (`border-mark`, as in the tutor), then the note in the
+  lesson's reading face. Edit happens in place; delete asks inline ("Delete this note? Delete / Keep it").
+- The composer opens focused; Ctrl/⌘+Enter saves, Escape on an empty note closes it.
+- The notes page lists bookmarks first, then a search form (`role="search"`) and the notes newest
+  first, each linked to its lesson section; "Show older notes" pages on.
+- Review page: `/design/notes` and `/design/notes?view=list` (`&empty=1` for empty states), checked
+  with axe in light and dark.
+

@@ -1,7 +1,7 @@
 'use client';
 import Markdown from 'react-markdown';
 import { markdownComponents } from './components';
-import { remarkPlugins } from './plugins';
+import { rehypeHeadingIds, remarkPlugins } from './plugins';
 
 /**
  * Lightweight renderer for text that is still arriving. Skips math typesetting and code highlighting
@@ -9,7 +9,7 @@ import { remarkPlugins } from './plugins';
  */
 export function LiveMarkdown({ markdown }: { markdown: string }) {
   return (
-    <Markdown remarkPlugins={remarkPlugins} components={markdownComponents}>
+    <Markdown remarkPlugins={remarkPlugins} rehypePlugins={[rehypeHeadingIds]} components={markdownComponents}>
       {markdown}
     </Markdown>
   );

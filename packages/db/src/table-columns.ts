@@ -117,6 +117,8 @@ export const TABLE_COLUMNS = {
     'completed_at',
   ],
   lesson_progress: ['user_id', 'lesson_id', 'path_id', 'status', 'last_position', 'time_spent_sec', 'started_at', 'completed_at', 'updated_at'],
+  notes: ['id', 'user_id', 'lesson_id', 'path_id', 'body', 'quote', 'section_id', 'section_title', 'created_at', 'updated_at'],
+  bookmarks: ['id', 'user_id', 'lesson_id', 'path_id', 'section_id', 'section_title', 'created_at', 'updated_at'],
   conversations: ['id', 'user_id', 'kind', 'context_type', 'lesson_id', 'path_id', 'title', 'created_at', 'updated_at'],
   messages: [
     'id',
