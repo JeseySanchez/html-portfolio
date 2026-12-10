@@ -6,7 +6,9 @@ import { usePathname } from 'next/navigation';
 /** Only environments that exist are listed. New ones are added as they ship (no dead links). */
 const ITEMS = [
   { href: '/home', label: 'Home' },
+  { href: '/paths', label: 'Paths' },
   { href: '/goals', label: 'Goals' },
+  { href: '/subjects', label: 'Subjects' },
   { href: '/settings', label: 'Settings' },
 ];
 

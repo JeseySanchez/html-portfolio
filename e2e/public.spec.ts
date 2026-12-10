@@ -44,7 +44,7 @@ test.describe('sign-in', () => {
 });
 
 test.describe('protected routes', () => {
-  for (const path of ['/home', '/goals', '/settings', '/onboarding']) {
+  for (const path of ['/home', '/goals', '/settings', '/onboarding', '/paths', '/paths/new', '/subjects']) {
     test(`${path} redirects signed-out visitors to sign-in`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL(new RegExp(`/sign-in\\?next=${encodeURIComponent(path).replace('/', '%2F')}$`));
@@ -54,6 +54,12 @@ test.describe('protected routes', () => {
   test('an off-site next parameter is ignored', async ({ page }) => {
     await page.goto('/sign-in?next=//evil.example');
     await expect(page.locator('input[name="next"]')).toHaveValue('/home');
+  });
+
+  test('generation status needs a session', async ({ request }) => {
+    const res = await request.get('/api/generations/00000000-0000-4000-8000-000000000000', { maxRedirects: 0 });
+    expect(res.status()).toBe(401);
+    expect(res.headers()['cache-control']).toContain('no-store');
   });
 
   test('sign-out rejects cross-site posts', async ({ request }) => {

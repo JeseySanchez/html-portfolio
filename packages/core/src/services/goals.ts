@@ -1,15 +1,7 @@
-import { AiError, goalRefinementPrompt } from '@lumen/ai';
-import { asSystem, asUser, goals, ops, profiles, subjects } from '@lumen/db';
-import {
-  DEFAULT_MONTHLY_AI_BUDGET_USD,
-  goalInputSchema,
-  isOverBudget,
-  normalizeGoalSuggestion,
-  quotaPeriodStart,
-  RATE_LIMITS,
-  todayIn,
-  type GoalSuggestion,
-} from '../domain';
+import { goalRefinementPrompt } from '@lumen/ai';
+import { asUser, goals, profiles, subjects } from '@lumen/db';
+import { goalInputSchema, normalizeGoalSuggestion, todayIn, type GoalSuggestion } from '../domain';
+import { assertAiAllowed, modelFor, toServiceAiError } from './ai-usage';
 import { ServiceError, validationError, type ServiceContext } from './context';
 
 async function today(ctx: ServiceContext, userId: string) {
@@ -91,42 +83,11 @@ export async function suggestGoal(ctx: ServiceContext, userId: string, learnerTe
   if (text.length < 5 || text.length > 1000) {
     throw new ServiceError('validation', 'Describe your goal in 5 to 1000 characters.', { learnerText: ['Describe your goal in 5 to 1000 characters.'] });
   }
-  if (!ctx.createTextModel) throw new ServiceError('ai_unavailable', 'AI suggestions are not available right now.');
-
-  const period = quotaPeriodStart(ctx.now());
-  const quota = await ops.getQuota(ctx.db, userId, period);
-  if (quota && isOverBudget(quota.credits_used, quota.credits_limit)) {
-    throw new ServiceError('quota_exceeded', 'You have reached this month’s AI usage limit.');
-  }
-  const allowed = await ops.consumeRateLimit(ctx.db, { userId, action: 'ai_goal_refinement', ...RATE_LIMITS.ai_goal_refinement });
-  if (!allowed) throw new ServiceError('rate_limited', 'Too many suggestions in a short time. Please wait a few minutes.');
+  await assertAiAllowed(ctx, userId, 'ai_goal_refinement', 'Too many suggestions in a short time. Please wait a few minutes.');
 
   const catalogue = await asUser(ctx.db, userId, (tx) => subjects.listSubjects(tx));
-  const model = ctx.createTextModel(async (record) => {
-    await asSystem(ctx.db, async (tx) => {
-      await ops.recordAiRequest(tx, {
-        user_id: userId,
-        feature: record.feature,
-        provider: record.provider,
-        model: record.model,
-        prompt_id: record.promptId,
-        prompt_version: record.promptVersion,
-        input_tokens: record.usage.inputTokens,
-        output_tokens: record.usage.outputTokens,
-        cache_read_tokens: record.usage.cacheReadTokens,
-        cache_write_tokens: record.usage.cacheWriteTokens,
-        cost_usd: record.costUsd,
-        latency_ms: record.latencyMs,
-        stop_reason: record.stopReason,
-        status: record.status,
-        error_code: record.errorCode,
-      });
-      if (record.costUsd > 0) await ops.addQuotaUsage(tx, userId, period, record.costUsd, DEFAULT_MONTHLY_AI_BUDGET_USD);
-    });
-  });
-
   try {
-    const { data } = await model.generateStructured({
+    const { data } = await modelFor(ctx, userId).generateStructured({
       feature: goalRefinementPrompt.feature,
       promptId: goalRefinementPrompt.id,
       promptVersion: goalRefinementPrompt.version,
@@ -137,15 +98,6 @@ export async function suggestGoal(ctx: ServiceContext, userId: string, learnerTe
     const subjectId = catalogue.find((s) => s.slug === suggestion.subjectSlug)?.id ?? null;
     return { ...suggestion, subjectId };
   } catch (error) {
-    if (error instanceof AiError) {
-      const message =
-        error.code === 'refused'
-          ? 'We couldn’t make a suggestion for that. Try describing what you want to learn differently.'
-          : error.retryable
-            ? 'The AI service is busy right now. Please try again in a moment.'
-            : 'We couldn’t make a suggestion right now. You can fill in the goal yourself.';
-      throw new ServiceError('ai_failed', message);
-    }
-    throw error;
+    throw toServiceAiError(error, 'a suggestion');
   }
 }

@@ -1,17 +1,29 @@
+import { curriculumService } from '@lumen/core';
 import { levelName } from '@lumen/core/domain';
 import { Button, EmptyState, Mark } from '@lumen/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { GenerationProgress } from '@/components/paths/generation-progress';
+import { plural, toGenerationStatus } from '@/lib/paths';
 import { formatDate, formatMinutes, greeting } from '@/lib/time';
+import { aiEnabled, serviceContext } from '@/server/context';
 import { requireOnboardedUser } from '@/server/session';
 
 export const metadata: Metadata = { title: 'Home' };
 
 export default async function HomePage() {
-  const { profile, preferences, goals } = await requireOnboardedUser();
+  const { user, profile, preferences, goals } = await requireOnboardedUser();
+  const ctx = serviceContext();
+  const [paths, generations] = await Promise.all([curriculumService.listPaths(ctx, user.id), curriculumService.listGenerations(ctx, user.id)]);
+  const running = generations.find((g) => g.status === 'queued' || g.status === 'running');
+  const canPlan = aiEnabled();
   const active = goals.filter((g) => g.status === 'active');
   const focus = active[0];
   const others = goals.filter((g) => g.id !== focus?.id);
+  // Prefer a path tied to the focus goal; otherwise the most recently touched one.
+  const forFocus = (status: 'active' | 'draft') => paths.find((p) => p.status === status && p.goal_id === focus?.id) ?? paths.find((p) => p.status === status);
+  const activePath = forFocus('active');
+  const draftPath = forFocus('draft');
 
   return (
     <>
@@ -41,10 +53,52 @@ export default async function HomePage() {
         <h2 id="next" className="text-lg font-semibold">
           Your next move
         </h2>
-        {focus ? (
-          <EmptyState title="Your learning path is on its way" className="mt-4">
-            Learning paths, lessons and reviews are being built for Lumen now. When they’re ready, the most useful next step toward{' '}
-            <span className="text-ink">{focus.title}</span> will appear here, along with the reason we chose it.
+        {running ? (
+          <div className="mt-4">
+            <GenerationProgress jobId={running.id} initial={toGenerationStatus(running)} onSuccess="refresh" compact />
+          </div>
+        ) : activePath ? (
+          <div className="mt-4 rounded-panel border border-line p-6">
+            <p className="text-xl font-semibold">{activePath.title}</p>
+            <p className="mt-1 text-sm text-ink-muted">
+              {plural(Number(activePath.module_count), 'module')}, {plural(Number(activePath.lesson_count), 'lesson')}
+            </p>
+            <p className="mt-3 max-w-[60ch] text-ink-muted">Lessons open here once the lesson space is ready. For now you can read through your path and its objectives.</p>
+            <Button asChild variant="secondary" className="mt-4">
+              <Link href={`/paths/${activePath.id}`}>Open path</Link>
+            </Button>
+          </div>
+        ) : draftPath ? (
+          <EmptyState
+            title="Your draft path is ready to review"
+            className="mt-4"
+            action={
+              <Button asChild>
+                <Link href={`/paths/${draftPath.id}`}>Review draft</Link>
+              </Button>
+            }
+          >
+            Check <span className="text-ink">{draftPath.title}</span>, change anything that doesn’t fit, then start it.
+          </EmptyState>
+        ) : focus ? (
+          <EmptyState
+            title="Plan how you’ll get there"
+            className="mt-4"
+            action={
+              canPlan ? (
+                <Button asChild>
+                  <Link href={`/paths/new?goal=${focus.id}`}>Plan a path</Link>
+                </Button>
+              ) : undefined
+            }
+          >
+            {canPlan ? (
+              <>
+                Lumen can draft a step-by-step path toward <span className="text-ink">{focus.title}</span>. You review it before anything starts.
+              </>
+            ) : (
+              'Path planning uses AI, which isn’t set up on this server yet.'
+            )}
           </EmptyState>
         ) : (
           <EmptyState

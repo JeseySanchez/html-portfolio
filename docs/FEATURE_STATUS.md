@@ -6,14 +6,14 @@
 | ID | Feature | Phase | Status | Tests | Notes / known limitations |
 |---|---|---|---|---|---|
 | P0 | Product & architecture docs | 0 | ✅ | n/a | Owner approved Q1–Q8 on 2026-12-10 |
-| F0 | Monorepo, CI, tooling | 1 | ⚠ | lint, typecheck, unit, db, e2e | pnpm workspaces, strict TS, ESLint layer boundaries, Vitest (unit + db projects), Playwright, GitHub Actions. CI workflow written but not yet run on GitHub. |
+| F0 | Monorepo, CI, tooling | 1 | ⚠ | lint, typecheck, unit, db, e2e | pnpm workspaces, strict TS, ESLint layer boundaries, Vitest (unit + db projects), Playwright, GitHub Actions (checks, database, build + e2e) green on GitHub. |
 | F1 | Design system & app shell | 1 | ⚠ | axe (public pages, light + dark, desktop + mobile) | Tokens, light/dark/system themes, Button, Field/Input/Textarea/Select/Checkbox/ChoiceGroup, Dialog, Notice, Skeleton, Spinner, Badge, EmptyState, ErrorState, Mark; app shell with rail + mobile nav; gallery at `/design` (off in production unless `LUMEN_DESIGN_GALLERY=true`). Not built yet: Toast, Tabs (no screen needs them). Signed-in screens not yet screenshot-reviewed (needs auth stack). |
 | F2 | Database foundation, RLS, auth | 1 | ⚠ | 29 db tests (RLS isolation, protected columns, rate limits, quotas, cascade, export coverage) | Migrations + RLS verified on Postgres 16 with the auth shim (D-018). Magic-link and Google sign-in are implemented but **not verified end to end**: the local Supabase stack could not be started in the build sandbox. Google is hidden until `AUTH_GOOGLE_ENABLED=true`. |
 | F3 | AI layer (provider, ledger, quotas) | 1 | ⚠ | 10 unit + service tests with a scripted model | Anthropic adapter, prompt registry, `ai_requests` ledger, monthly budget, rate limit; first feature is goal refinement ("Draft my goal"). **No live call made yet**: needs `ANTHROPIC_API_KEY`. Without a key the AI control is hidden. |
 | F4 | Onboarding & settings | 1 | ⚠ | service tests (onboarding, goals, export, delete) | 3-step onboarding (18+ attestation, first goal, preferences), goals CRUD, settings (profile, preferences, theme, text size, motion, JSON export, account deletion). Signed-in e2e pending a running auth stack. |
-| F5 | Subject catalogue | 2 | ⬜ | | |
-| F6 | Concept graph data model | 2 | ⬜ | | |
-| F7 | Learning-path generator + job queue | 2 | ⬜ | | |
+| F5 | Subject catalogue | 2 | ⚠ | e2e (protected redirect) | `/subjects` with search, `/subjects/[slug]` with your goals and paths in that subject and a "Plan a path" link. Catalogue is the seeded subjects; no admin UI for adding subjects. Signed-in screens not screenshot-reviewed (needs auth stack). |
+| F6 | Concept graph data model | 2 | ⚠ | unit (cycle detection, property tests) + db (dedupe, read-only RLS) | `concepts` + `concept_edges`, shared per subject, append-only, kept acyclic (D-022). No embeddings yet, so near-duplicate concepts with different slugs are not merged. No graph UI (Phase 6). |
+| F7 | Learning-path generator + job queue | 2 | ⚠ | 13 unit (curriculum validation) + 14 service + 16 queue/RLS + 2 worker db tests; e2e (redirects, 401 status API) | Postgres job queue + `apps/worker` (D-021); request form (from a goal, subject or free topic), live progress with cancel, draft review (rename, reorder, remove), accept → enrolment, archive, delete. Limit: 3 plans, refilling 5 a day. **No live AI call made yet** (needs `ANTHROPIC_API_KEY`); tested with a scripted model. No placement diagnostic yet. Lessons are listed but can't be opened until F8. |
 | F8 | Lesson environment | 2 | ⬜ | | |
 | F9 | Learner model (evidence & mastery) | 2b | ⬜ | | |
 | F10 | Assessments & grading | 2 | ⬜ | | |
@@ -34,8 +34,14 @@
 3. Complete onboarding, add/edit/pause/delete a goal, change preferences, export and delete the account.
 4. With `ANTHROPIC_API_KEY` set, use "Draft my goal" on the goal form, then check the `ai_requests` row.
 
-## Known gaps carried into Phase 2
-- Signed-in Playwright flows (need Supabase Auth in CI: `supabase start` + Mailpit).
-- Generated DB types with a drift check (D-017).
+## How to verify Phase 2A locally
+1. As for Phase 1, plus `ANTHROPIC_API_KEY` in `apps/web/.env.local`. `pnpm dev` starts the web app and the worker.
+2. Open Subjects, pick one, choose "Plan a path" (or "Plan a path" on a goal). Submit the form.
+3. Watch the progress page; cancel works while the request is still queued. When it finishes, the draft opens.
+4. Rename, reorder and remove a module and a lesson; edit the path title. Start the path; edits are then locked.
+5. Stop the worker mid-generation and restart it: the job is reclaimed after the lock timeout and retried.
+
+## Known gaps
+- Signed-in Playwright flows and screenshots (need Supabase Auth in CI: `supabase start` + Mailpit).
 - Toast and Tabs components.
 - Queued data export (D-020).

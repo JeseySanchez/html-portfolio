@@ -83,8 +83,11 @@ Architecture Decision Records (lightweight). Status values: **Proposed** (awaiti
 
 ### D-017: Hand-written Kysely types until the schema settles
 - **Status:** Accepted (temporary). `packages/db/src/schema.ts` mirrors the migrations by hand. The DB test suite
-  checks the shape that matters (RLS on every table, export coverage, cascade rules). Switch to generated
-  types (`supabase gen types` / kysely-codegen) with a CI drift check in Phase 2.
+  checks the shape that matters (RLS on every table, export coverage, cascade rules). **Drift check added in
+  Phase 2A:** `packages/db/src/table-columns.ts` lists every table's columns, is checked against `schema.ts` at
+  compile time, and the DB suite compares it with `information_schema` on the migrated database. A migration
+  that adds, drops or renames a column without updating the types fails CI. Code generation can still replace
+  the hand-written file later; the drift check stays either way.
 
 ### D-018: DB tests run on plain Postgres with a test-only auth shim
 - **Status:** Accepted. `supabase/tests/shim/auth-shim.sql` creates the roles, the `auth` schema, `auth.users`
@@ -103,3 +106,30 @@ Architecture Decision Records (lightweight). Status values: **Proposed** (awaiti
 - **Status:** Accepted (temporary). A Phase 1 account holds a few KB, so export streams a JSON download
   directly (rate-limited, audited). Move to a queued job with an emailed link once lessons, notes and uploads
   exist (Phase 2+). Account deletion is immediate and cascades from `auth.users`.
+
+### D-021 ⚠: Job queue is a plain Postgres table, not pgmq (amends Q4 / D-004)
+- **Status:** Accepted in Phase 2A. Q4 approved "a queue inside Postgres plus our own worker"; the extension
+  originally named, pgmq, is not available on plain Postgres 16 or the `postgres:16` CI image, so the DB test
+  suite could not exercise it. `generation_jobs` is both the queue and the status record the UI polls:
+  workers claim with `FOR UPDATE SKIP LOCKED`, hold a lock with a heartbeat, retry with exponential backoff and
+  jitter up to `max_attempts`, and reclaim jobs whose worker went silent (`lock_timeout`). An insert trigger
+  sends `pg_notify('lumen_jobs')` so idle workers wake at once; they also poll every 5 s as a fallback.
+  Idempotency: `(user_id, kind, idempotency_key)` is unique, so a double-submitted form enqueues once.
+- **Same cost, vendor and future options as Q4:** no new service; still one Postgres. Moving to pgmq or a
+  managed queue later only touches `packages/db/src/repositories/jobs.ts` and `apps/worker`.
+- **Trade-off:** fine for thousands of jobs a day; at much higher volume, revisit (partitioning or pgmq).
+
+### D-022: The shared concept graph is append-only and first definition wins
+- **Status:** Accepted. Concepts are shared across learners per subject (`unique (subject_id, slug)`).
+  AI-generated paths may add concepts and prerequisite edges but never rename or redefine existing ones
+  (`on conflict do nothing`), so one learner's prompt cannot rewrite what another learner sees. New edges
+  are merged only if the graph stays acyclic (checked in `mergeAcyclic` under a per-subject advisory lock);
+  rejected edges are dropped, not saved. Learners cannot write concepts or edges directly (RLS: read-only).
+  Curation and embedding-based de-duplication of near-identical concepts come later (Phase 4/6).
+
+### D-023: AI-drafted paths are drafts until the learner accepts them
+- **Status:** Accepted. The generator saves a `draft` path. The owner can rename, reorder and remove modules
+  and lessons, then accept (→ `active`, enrolment created) or delete it. After acceptance the structure is
+  locked by RLS (edits only on drafts) and a trigger stops a path going back to draft. Invalid AI output gets
+  one repair round with the specific problems listed; if it is still invalid the job fails with a plain
+  message, and nothing partial is saved.

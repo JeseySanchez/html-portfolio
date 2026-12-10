@@ -45,7 +45,7 @@ export default async function GoalsPage() {
                     {g.deadline ? `, by ${formatDate(g.deadline)}` : ''}
                   </p>
                 </div>
-                <GoalRowActions goalId={g.id} title={g.title} status={g.status} />
+                <GoalRowActions goalId={g.id} title={g.title} status={g.status} canPlan={aiEnabled()} />
               </li>
             ))}
           </ul>
@@ -76,7 +76,7 @@ export default async function GoalsPage() {
                 <p>
                   {g.title} <Badge tone={g.status === 'achieved' ? 'accent' : 'neutral'} className="ml-1 align-middle">{STATUS_LABEL[g.status]}</Badge>
                 </p>
-                <GoalRowActions goalId={g.id} title={g.title} status={g.status} />
+                <GoalRowActions goalId={g.id} title={g.title} status={g.status} canPlan={aiEnabled()} />
               </li>
             ))}
           </ul>

@@ -14,7 +14,7 @@ export default defineConfig({
       {
         test: {
           name: 'db',
-          include: ['packages/**/test/**/*.db.test.ts', 'supabase/tests/**/*.db.test.ts'],
+          include: ['packages/**/test/**/*.db.test.ts', 'apps/**/test/**/*.db.test.ts', 'supabase/tests/**/*.db.test.ts'],
           environment: 'node',
           globalSetup: ['./supabase/tests/global-setup.ts'],
           fileParallelism: false,

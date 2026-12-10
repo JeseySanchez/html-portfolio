@@ -15,3 +15,7 @@ export async function subjectExists(db: Executor, subjectId: string) {
   const row = await db.selectFrom('subjects').select(sql<number>`1`.as('one')).where('id', '=', subjectId).executeTakeFirst();
   return Boolean(row);
 }
+
+export async function getSubjectBySlug(db: Executor, slug: string) {
+  return db.selectFrom('subjects').select(['id', 'slug', 'name', 'description', 'icon']).where('slug', '=', slug).executeTakeFirst();
+}

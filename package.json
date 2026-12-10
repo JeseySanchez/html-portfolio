@@ -6,7 +6,8 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "pnpm --filter @lumen/web dev",
+    "dev": "pnpm --parallel --filter @lumen/web --filter @lumen/worker dev",
+    "worker": "pnpm --filter @lumen/worker start",
     "build": "pnpm --filter @lumen/web build",
     "typecheck": "pnpm -r --parallel typecheck && tsc -p e2e && tsc -p supabase/tests",
     "lint": "eslint .",

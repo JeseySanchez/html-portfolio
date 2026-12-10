@@ -1,7 +1,9 @@
 # Database Schema
 
-> Status: **Phase 0 design**: not yet migrated. Postgres (Supabase), extensions: `pgcrypto`,
-> `vector` (pgvector), `pgmq`, `pg_trgm`, `citext`.
+> Status: Phase 1 tables (§1, §9) and the Phase 2A curriculum tables (`concepts`, `concept_edges`,
+> `learning_paths`, `path_prerequisites`, `modules`, `lessons`, `learning_objectives`, `objective_concepts`,
+> `enrollments`, `generation_jobs`) are migrated; the rest is design. Extensions: `pgcrypto`, `citext` now;
+> `vector` (pgvector) and `pg_trgm` when first needed. No `pgmq` (D-021).
 > Last updated: 2026-12-10
 
 Conventions
@@ -32,13 +34,13 @@ Conventions
 | `subjects` MVP | `id`, `slug unique`, `name`, `parent_id→subjects`, `description`, `icon` | Data-driven taxonomy. |
 | `competency_frameworks` MVP | `id`, `subject_id`, `name`, `level_descriptors jsonb` (levels 0–5 with descriptors and evidence requirements), `mastery_threshold numeric`, `min_evidence_types smallint` | Per-domain definition of "professional". |
 | `concepts` MVP | `id`, `subject_id`, `slug`, `name`, `summary`, `difficulty smallint`, `embedding vector(d)` | Global, shared catalogue; de-duplicated by `(subject_id, slug)` + embedding similarity. |
-| `concept_edges` MVP | `from_concept_id`, `to_concept_id`, `kind` (`prerequisite`,`related`,`part_of`,`applies_to`), `weight` | Knowledge graph edges. App-level DAG check for `prerequisite`. |
+| `concept_edges` MVP | `from_concept_id`, `to_concept_id`, `kind` (`prerequisite`,`related`,`part_of`,`applies_to`), `weight` | Knowledge graph edges. App-level DAG check for `prerequisite`. Phase 2A: shared, append-only, first definition wins (D-022); `embedding` column not added yet. |
 | `competencies` | `id`, `framework_id`, `name`, `level smallint`, `description`, `rubric jsonb` | Groups concepts into demonstrable skills (P4/P5). |
 | `competency_concepts` | `competency_id`, `concept_id`, `weight` | |
 | `learning_paths` MVP | `id`, `owner_id` (null = public template), `subject_id`, `goal_id`, `title`, `description`, `level_from`, `level_to`, `difficulty`, `status` (`draft`,`active`,`archived`), `origin` (`template`,`ai`,`custom`,`notebook`), `source_notebook_id`, `generation_job_id` | |
 | `path_prerequisites` MVP | `path_id`, `concept_id` | Entry prerequisites. |
-| `modules` MVP | `id`, `path_id`, `position`, `title`, `summary`, `milestone bool` | |
-| `lessons` MVP | `id`, `module_id`, `position`, `title`, `est_minutes`, `kind` (`lesson`,`exercise`,`review`) | |
+| `modules` MVP | `id`, `path_id`, `position`, `title`, `summary`, `milestone bool` | Positions unique per path (deferrable, so swaps work). |
+| `lessons` MVP | `id`, `module_id`, `path_id`, `position`, `title`, `est_minutes`, `kind` (`lesson`,`exercise`,`review`) | `path_id` is denormalised with a composite FK `(module_id, path_id)` so RLS checks one join. Structure editable only while the path is a draft (D-023). |
 | `lesson_versions` MVP | `id`, `lesson_id`, `version`, `content_md`, `content_meta jsonb` (diagrams, media refs), `generated_by` (`ai`,`human`), `prompt_version`, `model`, `created_at` | Immutable; `lessons.current_version_id`. |
 | `learning_objectives` MVP | `id`, `lesson_id`, `statement`, `bloom_level` | |
 | `objective_concepts` MVP | `objective_id`, `concept_id` | |
@@ -118,7 +120,7 @@ Conventions
 
 | Table | Purpose |
 |---|---|
-| `generation_jobs` MVP | User-visible status of async AI work (`kind`, `status`, `progress`, `error`, `result_ref`). |
+| `generation_jobs` MVP | Job queue **and** user-visible status of async AI work (D-021): `kind`, `payload`, `status` (`queued`,`running`,`succeeded`,`failed`,`cancelled`), `progress`, `stage`, `attempts`/`max_attempts`, `run_after`, `locked_by`/`locked_at`, `idempotency_key`, `result_ref`, `error_message` (shown to the learner), `last_error` (internal). Learners can read only the status columns. |
 | `ai_requests` MVP | Ledger: `user_id`, `feature`, `model`, `prompt_id@version`, tokens in/out/cache, `cost_usd`, `latency_ms`, `stop_reason`, `error`. |
 | `usage_quotas` MVP | `user_id`, `period`, `ai_credits_used`, `limit`. |
 | `rate_limit_buckets` MVP | Token bucket per `(user_id, action)`. |
@@ -163,5 +165,5 @@ create policy "via path" on public.modules for select using (
 ## Migration policy
 - Forward-only SQL migrations in `supabase/migrations`, named `YYYYMMDDHHMMSS_description.sql`.
 - Each migration ships with its RLS policies and tests in the same PR.
-- Phase 1 uses hand-written Kysely types (`packages/db/src/schema.ts`, D-017). From Phase 2, generated types are committed and checked in CI for drift.
+- Kysely types are hand-written (`packages/db/src/schema.ts`, D-017); `table-columns.ts` plus a DB test check them against the migrated schema, so drift fails CI.
 - DB tests run migrations on plain Postgres with a test-only auth shim (D-018): `TEST_DATABASE_URL=postgres://… pnpm test:db`.

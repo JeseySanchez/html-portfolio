@@ -4,11 +4,28 @@ import Link from 'next/link';
 import { useActionState } from 'react';
 import { deleteGoalAction, setGoalStatusAction } from '@/actions/goals';
 
-export function GoalRowActions({ goalId, title, status }: { goalId: string; title: string; status: 'active' | 'paused' | 'achieved' | 'archived' }) {
+export function GoalRowActions({
+  goalId,
+  title,
+  status,
+  canPlan = false,
+}: {
+  goalId: string;
+  title: string;
+  status: 'active' | 'paused' | 'achieved' | 'archived';
+  canPlan?: boolean;
+}) {
   const [deleteState, deleteAction, deleting] = useActionState(deleteGoalAction, { status: 'idle' });
 
   return (
     <div className="flex flex-wrap items-center gap-1">
+      {canPlan && status === 'active' && (
+        <Button asChild variant="ghost" size="sm">
+          <Link href={`/paths/new?goal=${goalId}`} aria-label={`Plan a path: ${title}`}>
+            Plan a path
+          </Link>
+        </Button>
+      )}
       <Button asChild variant="ghost" size="sm">
         <Link href={`/goals/${goalId}`} aria-label={`Edit: ${title}`}>
           Edit

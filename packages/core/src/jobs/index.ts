@@ -1,0 +1,9 @@
+import { generateCurriculumJob, CURRICULUM_JOB } from '../services/curriculum';
+import type { JobHandler } from './runner';
+
+export { JobError, runNextJob, type JobContext, type JobHandler, type RunnerOptions, type RunResult } from './runner';
+
+/** Every background job the worker knows how to run, keyed by job kind. */
+export const JOB_HANDLERS: Record<string, JobHandler> = {
+  [CURRICULUM_JOB]: generateCurriculumJob,
+};

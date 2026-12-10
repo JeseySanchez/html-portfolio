@@ -1,7 +1,10 @@
 export * from './client';
 export type * from './schema';
+export { TABLE_COLUMNS } from './table-columns';
 export * as profiles from './repositories/profiles';
 export * as goals from './repositories/goals';
 export * as subjects from './repositories/subjects';
 export * as ops from './repositories/ops';
 export * as userExport from './repositories/export';
+export * as jobs from './repositories/jobs';
+export * as curriculum from './repositories/curriculum';

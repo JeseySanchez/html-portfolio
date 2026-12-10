@@ -33,10 +33,10 @@
 │        ├─ AI orchestration              (packages/ai)            │
 │        └─ data access (repositories)    (packages/db)            │
 └───────┬──────────────────────┬───────────────────────┬───────────┘
-        │ SQL (RLS as user)    │ enqueue (pgmq)         │ HTTPS
+        │ SQL (RLS as user)    │ enqueue (jobs table)   │ HTTPS
 ┌───────▼──────────────────────▼─────────┐   ┌─────────▼──────────┐
 │ Supabase                               │   │ AI providers       │
-│  Postgres 15+ · pgvector · pgmq · RLS  │   │  Anthropic Claude  │
+│  Postgres 15+ · pgvector · RLS         │   │  Anthropic Claude  │
 │  Auth · Storage (sources, media)       │   │  Embeddings (TBD⚠) │
 └───────▲────────────────────────────────┘   │  TTS/STT (P6)      │
         │ dequeue / write results           └─────────▲──────────┘
@@ -60,7 +60,7 @@
 | Auth | **Supabase Auth** | Integrates with RLS (`auth.uid()`), magic link + OAuth, supports MFA later. | Auth.js/Clerk (RLS integration is manual or adds cost). |
 | File storage | **Supabase Storage** (private buckets, signed URLs) | Same RLS model; no extra vendor. | S3 directly (fine later; abstracted behind a `BlobStore` interface). |
 | Data access | **SQL migrations (Supabase CLI) as source of truth + Kysely typed query builder** with types generated from the DB | RLS policies, triggers, and pgvector need real SQL anyway; Kysely gives type safety without a second schema DSL. User-scoped queries run with the user's JWT claims set, so RLS applies. | Prisma (weak RLS/pgvector story), Drizzle (a second schema definition that drifts from SQL policies). |
-| Background jobs | **pgmq (Supabase Queues) + `apps/worker`** ⚠ | Durable queue inside the existing Postgres: transactional enqueue, no new vendor. | Inngest / Trigger.dev (nice DX, extra vendor & cost); BullMQ (needs Redis). |
+| Background jobs | **`generation_jobs` table (SKIP LOCKED + LISTEN/NOTIFY) + `apps/worker`** (D-021) | Durable queue inside the existing Postgres: transactional enqueue, no new vendor, runs on plain Postgres in CI. | Inngest / Trigger.dev (nice DX, extra vendor & cost); BullMQ (needs Redis). |
 | LLM | **Anthropic Claude** via `@anthropic-ai/sdk`, behind `packages/ai` interfaces | Strong reasoning and teaching quality, native citations for grounded answers, structured outputs. | n/a (provider abstraction keeps the door open). |
 | Embeddings | **Voyage AI** (Anthropic's recommended partner) ⚠ | Anthropic has no embeddings API; Voyage has strong retrieval quality, and its dimension is set in config. | OpenAI embeddings (also viable), self-hosted model (ops burden). |
 | Spaced repetition | **FSRS via `ts-fsrs`** (MIT) wrapped in our own interface | Validated algorithm and well-maintained implementation; we own the wrapper and the persistence. | SM-2 (worse retention efficiency); writing FSRS from scratch (risk). |
@@ -117,7 +117,7 @@
 | 5. Data persistence | `packages/db`, `supabase/migrations` | Schema, RLS, repositories, typed queries. |
 | 6. Document processing | `packages/core/jobs/ingest-*` | Extraction, normalization, chunking, embedding, indexing. |
 | 7. Analytics | `learning_events` table + SQL views/materialized views | Event capture; derived metrics computed in SQL/jobs. |
-| 8. Background jobs | `apps/worker` + pgmq | Retries with backoff, dead-letter queue, idempotency keys. |
+| 8. Background jobs | `apps/worker` + `generation_jobs` | Retries with backoff, failed jobs kept with their error, idempotency keys, stale-lock reclaim. |
 | 9. External integrations | adapters in `packages/ai`, `packages/core/integrations` | Each behind an interface; credentials server-side only. |
 
 ## 6. Key flows
@@ -172,7 +172,7 @@ batches → `document_chunks` (text, page, heading path, char offsets, embedding
 ## 8. Scalability path
 - Read-heavy dashboards: per-user aggregates in `learner_daily_stats` (updated by events/jobs).
 - pgvector HNSW indexes; partitioning `learning_events` by month once large.
-- The worker scales horizontally (pgmq visibility timeouts make it safe for concurrent consumers).
+- The worker scales horizontally: `FOR UPDATE SKIP LOCKED` claims, guarded writes (`locked_by`) and lock timeouts make concurrent consumers safe.
 - Institutional use: `organizations` + `memberships` tables exist from day one (unused in the MVP) so RLS
   policies can extend to org-scoped access without a rewrite.
 
@@ -190,3 +190,19 @@ CI: typecheck, lint, unit tests, RLS tests, Playwright smoke on preview.
   form actions would otherwise reset). Every action re-validates with the same Zod schema the client uses.
 - **AI:** see D-019 and AI_SYSTEM.md. The API key is read only on the server (`src/server/env.ts`, `server-only`).
 - **Design system:** see DESIGN_SYSTEM.md.
+
+## Phase 2A notes: worker and path generation
+- **Flow:** form → `requestPath` (validate, check goal and subject ownership, rate limit `ai_curriculum`,
+  one open request per learner) → `generation_jobs` row → NOTIFY → worker claims → `generateCurriculumJob`
+  (budget check → model call → `normalizeCurriculum` → one repair round if needed → save draft under a
+  per-subject advisory lock) → job `succeeded` with `result_ref.pathId`. The browser polls
+  `/api/generations/[id]` (session required, own jobs only via RLS) and opens the draft.
+- **Worker** (`apps/worker`): `WORKER_CONCURRENCY` claim loops (default 2), LISTEN `lumen_jobs` plus a
+  `WORKER_POLL_MS` fallback, heartbeat while a handler runs, graceful stop on SIGINT/SIGTERM (finishes the
+  current job). Without `ANTHROPIC_API_KEY` it starts but leaves curriculum jobs queued and logs
+  `worker.ai_disabled`; the web app hides the planning controls in that case.
+- **Failure messages:** handlers throw `JobError(userMessage, retryable)`; anything else is logged in full
+  but shown to the learner as a generic message. `payload` and `last_error` are not readable by learners
+  (column grants).
+- **Handlers** are registered in `packages/core/src/jobs/index.ts`; adding a job kind is a handler plus a
+  `kind` constant.

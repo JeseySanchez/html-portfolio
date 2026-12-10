@@ -2,7 +2,7 @@ import type { ColumnType, Generated } from 'kysely';
 
 /**
  * Kysely table types. Must mirror supabase/migrations. A drift test
- * (test/schema-drift.db.test.ts) compares these column lists to the live database.
+ * (test/schema.db.test.ts) compares the column lists in TABLE_COLUMNS to the live database.
  */
 type Timestamp = ColumnType<Date, Date | string | undefined, Date | string>;
 type CreatedAt = ColumnType<Date, never, never>;
@@ -135,6 +135,124 @@ export interface AuditLogTable {
   created_at: CreatedAt;
 }
 
+export interface ConceptsTable {
+  id: Generated<string>;
+  subject_id: string | null;
+  slug: string;
+  name: string;
+  summary: string | null;
+  difficulty: Generated<number>;
+  created_at: CreatedAt;
+  updated_at: Generated<Date>;
+}
+
+export type ConceptEdgeKind = 'prerequisite' | 'related' | 'part_of' | 'applies_to';
+export interface ConceptEdgesTable {
+  from_concept_id: string;
+  to_concept_id: string;
+  kind: ConceptEdgeKind;
+  weight: Generated<number>;
+  created_at: CreatedAt;
+}
+
+export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+export interface GenerationJobsTable {
+  id: Generated<string>;
+  user_id: string | null;
+  kind: string;
+  status: Generated<JobStatus>;
+  progress: Generated<number>;
+  stage: string | null;
+  payload: ColumnType<unknown, string | undefined, string>;
+  result_ref: ColumnType<Record<string, unknown> | null, string | null | undefined, string | null>;
+  error_message: string | null;
+  last_error: string | null;
+  idempotency_key: string | null;
+  attempts: Generated<number>;
+  max_attempts: Generated<number>;
+  run_at: Generated<Date>;
+  locked_at: Date | null;
+  locked_by: string | null;
+  created_at: CreatedAt;
+  updated_at: Generated<Date>;
+  finished_at: Date | null;
+}
+
+export type PathStatus = 'draft' | 'active' | 'archived';
+export interface LearningPathsTable {
+  id: Generated<string>;
+  owner_id: string | null;
+  subject_id: string | null;
+  goal_id: string | null;
+  title: string;
+  description: string | null;
+  level_from: Generated<number>;
+  level_to: Generated<number>;
+  estimated_minutes: Generated<number>;
+  status: Generated<PathStatus>;
+  origin: Generated<'template' | 'ai' | 'custom'>;
+  generation_job_id: string | null;
+  prompt_id: string | null;
+  prompt_version: number | null;
+  model: string | null;
+  accepted_at: Date | null;
+  created_at: CreatedAt;
+  updated_at: Generated<Date>;
+}
+
+export interface PathPrerequisitesTable {
+  path_id: string;
+  concept_id: string;
+}
+
+export interface ModulesTable {
+  id: Generated<string>;
+  path_id: string;
+  position: number;
+  title: string;
+  summary: string | null;
+  milestone: Generated<boolean>;
+  created_at: CreatedAt;
+}
+
+export type LessonKind = 'lesson' | 'exercise' | 'review';
+export interface LessonsTable {
+  id: Generated<string>;
+  module_id: string;
+  path_id: string;
+  position: number;
+  title: string;
+  kind: Generated<LessonKind>;
+  est_minutes: Generated<number>;
+  created_at: CreatedAt;
+}
+
+export type BloomLevel = 'remember' | 'understand' | 'apply' | 'analyze' | 'evaluate' | 'create';
+export interface LearningObjectivesTable {
+  id: Generated<string>;
+  lesson_id: string;
+  path_id: string;
+  position: number;
+  statement: string;
+  bloom_level: BloomLevel;
+}
+
+export interface ObjectiveConceptsTable {
+  objective_id: string;
+  concept_id: string;
+}
+
+export type EnrollmentStatus = 'active' | 'paused' | 'completed' | 'dropped';
+export interface EnrollmentsTable {
+  id: Generated<string>;
+  user_id: string;
+  path_id: string;
+  status: Generated<EnrollmentStatus>;
+  started_at: Generated<Date>;
+  target_date: ColumnType<string | null, string | null | undefined, string | null>;
+  updated_at: Generated<Date>;
+}
+
 export interface AuthUsersTable {
   id: string;
   email: string | null;
@@ -153,6 +271,16 @@ export interface Database {
   rate_limit_buckets: RateLimitBucketsTable;
   data_requests: DataRequestsTable;
   audit_log: AuditLogTable;
+  concepts: ConceptsTable;
+  concept_edges: ConceptEdgesTable;
+  generation_jobs: GenerationJobsTable;
+  learning_paths: LearningPathsTable;
+  path_prerequisites: PathPrerequisitesTable;
+  modules: ModulesTable;
+  lessons: LessonsTable;
+  learning_objectives: LearningObjectivesTable;
+  objective_concepts: ObjectiveConceptsTable;
+  enrollments: EnrollmentsTable;
   'auth.users': AuthUsersTable;
 }
 

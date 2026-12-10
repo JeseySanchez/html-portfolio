@@ -27,8 +27,13 @@ supabase start                       # Postgres, Auth, Mailpit; applies supabase
 cp apps/web/.env.example apps/web/.env.local
 # fill NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY from `supabase status`
 # optional: ANTHROPIC_API_KEY to enable AI features (server-only; never prefix it with NEXT_PUBLIC_)
-pnpm dev                             # http://localhost:3000; sign-in emails appear at http://127.0.0.1:54324
+pnpm dev                             # web app (http://localhost:3000) + background worker; sign-in emails at http://127.0.0.1:54324
 ```
+
+`pnpm dev` runs two processes: the Next.js app and `apps/worker`, which picks up queued jobs such as
+learning-path generation. The worker reads `apps/web/.env.local`. In production run it separately with
+`pnpm worker` (settings: `DATABASE_URL`, `ANTHROPIC_API_KEY`, optional `WORKER_CONCURRENCY`, `WORKER_POLL_MS`).
+Without an Anthropic key, path planning is hidden in the app and the worker leaves AI jobs queued.
 
 ## Checks
 | Command | What it runs |
@@ -36,7 +41,7 @@ pnpm dev                             # http://localhost:3000; sign-in emails app
 | `pnpm typecheck` | TypeScript across all packages, e2e and test setup |
 | `pnpm lint` | ESLint, including layer import boundaries |
 | `pnpm test` | Unit and property tests |
-| `TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres pnpm test:db` | Migrations + RLS tests in a throwaway database on any Postgres 16 |
+| `TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres pnpm test:db` | Migrations, RLS, job-queue and worker tests in a throwaway database on any Postgres 16 |
 | `pnpm build && pnpm e2e` | Production build, then Playwright on desktop and mobile (public pages, axe) |
 
 CI runs all of these on every push (`.github/workflows/ci.yml`).
