@@ -77,8 +77,9 @@ export class AnthropicTextModel implements TextModel {
     const route = this.routes[req.feature];
     const started = Date.now();
     let message: FinalMessage;
+    let stream: ReturnType<typeof this.client.beta.messages.stream> | undefined;
     try {
-      const stream = this.client.beta.messages.stream(
+      stream = this.client.beta.messages.stream(
         { ...this.baseParams(route, req.payload, req.maxTokens), output_config: { effort: route.effort } },
         req.signal ? { signal: req.signal } : undefined,
       );
@@ -87,20 +88,32 @@ export class AnthropicTextModel implements TextModel {
       }
       message = await stream.finalMessage();
     } catch (error) {
-      await this.report(req, route.model, started, null, 'error', zeroUsage(), toAiError(error).code);
-      throw toAiError(error);
+      const aiError = toAiError(error);
+      // A stopped or failed stream was still billed for what it produced: record the usage so far.
+      const partial = stream?.currentMessage;
+      await this.report(req, partial?.model ?? route.model, started, null, 'error', partial ? usageOf(partial) : zeroUsage(), aiError.code);
+      throw aiError;
     }
     this.assertUsableStop(message, req, started);
     await this.report(req, message.model, started, message.stop_reason, 'ok', usageOf(message), null);
   }
 
   private baseParams(route: FeatureRoute, payload: PromptPayload, maxTokens: number | undefined) {
+    const cache = { type: 'ephemeral' as const };
+    // Stable system prompt first, cached; then stable context, cached; volatile content lives in messages (AI_SYSTEM.md §1.2).
+    const system = [{ type: 'text' as const, text: payload.system, cache_control: cache }];
+    if (payload.context) system.push({ type: 'text' as const, text: payload.context, cache_control: cache });
+    const last = payload.messages.length - 1;
+    const messages = payload.messages.map((m, i) =>
+      payload.cacheConversation && i === last && m.role !== 'system'
+        ? { role: m.role, content: [{ type: 'text' as const, text: m.content, cache_control: cache }] }
+        : { role: m.role, content: m.content },
+    );
     return {
       model: route.model,
       max_tokens: maxTokens ?? route.maxTokens,
-      // Stable system prompt first, cached; volatile content lives in messages (AI_SYSTEM.md §1.2).
-      system: [{ type: 'text' as const, text: payload.system, cache_control: { type: 'ephemeral' as const } }],
-      messages: payload.messages.map((m) => ({ role: m.role, content: m.content })),
+      system,
+      messages,
       betas: [FALLBACK_BETA],
       fallbacks: 'default' as const,
     };
@@ -166,6 +179,7 @@ function usageOf(message: FinalMessage): AiUsage {
 
 export function toAiError(error: unknown): AiError {
   if (error instanceof AiError) return error;
+  if (error instanceof Anthropic.APIUserAbortError) return new AiError('aborted', 'The request was stopped.');
   if (error instanceof Anthropic.RateLimitError) return new AiError('rate_limited', 'The AI service is busy. Please try again shortly.', true);
   if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError)
     return new AiError('auth', 'The AI service rejected our credentials.');

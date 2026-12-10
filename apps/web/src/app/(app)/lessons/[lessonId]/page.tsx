@@ -8,6 +8,7 @@ import { notFound } from 'next/navigation';
 import { CompleteLesson, ReadingSettingsDialog, RewriteLesson } from '@/components/lessons/lesson-controls';
 import { LessonLive } from '@/components/lessons/lesson-live';
 import { ReadingTracker } from '@/components/lessons/reading-tracker';
+import { TutorPanel } from '@/components/tutor/tutor-panel';
 import { LessonMarkdown } from '@/lib/markdown/lesson-markdown';
 import { LESSON_KIND_LABEL } from '@/lib/paths';
 import { formatMinutes } from '@/lib/time';
@@ -104,6 +105,7 @@ export default async function LessonPage({ params }: { params: Promise<{ lessonI
         <>
           <div className="mt-8 flex flex-wrap items-center gap-2 border-y border-line py-2">
             <ReadingSettingsDialog settings={reading} />
+            <TutorPanel lessonId={lesson.id} lessonTitle={lesson.title} articleId="lesson-body" />
             {canGenerate && view.canRewrite && !busy && <RewriteLesson lessonId={lesson.id} />}
             <p className="ml-auto text-xs text-ink-muted">
               Written with AI{content.version > 1 ? `, version ${content.version}` : ''}. It can contain mistakes.

@@ -31,7 +31,7 @@ const jobPayloadSchema = z.object({ lessonId: z.uuid(), adjustment: lessonAdjust
 // ---------------------------------------------------------------------------
 
 /** The lesson's path, checked: the learner owns it and has started it. */
-async function loadOwnedLesson(db: Parameters<typeof curriculum.getPathTree>[0], userId: string, lessonId: string) {
+export async function loadOwnedLesson(db: Parameters<typeof curriculum.getPathTree>[0], userId: string, lessonId: string) {
   const ref = await curriculum.getLessonRef(db, lessonId);
   if (!ref) throw new ServiceError('not_found', NOT_FOUND);
   const tree = await curriculum.getPathTree(db, ref.path_id);
@@ -43,7 +43,7 @@ async function loadOwnedLesson(db: Parameters<typeof curriculum.getPathTree>[0],
   return { tree, ordered, index };
 }
 
-function assertUuid(id: string) {
+export function assertUuid(id: string) {
   if (!z.uuid().safeParse(id).success) throw new ServiceError('not_found', NOT_FOUND);
 }
 

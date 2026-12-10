@@ -32,7 +32,8 @@ Radius: 6px for controls, 10px for panels. Type scale follows a 1.2 ratio; displ
 
 ## Components (`@lumen/ui`)
 Button (primary, secondary, ghost, danger, link; `pending` state), Field (wires label, hint and error to the control
-with `aria-describedby`/`aria-invalid`), Input, Textarea, Select, Checkbox, ChoiceGroup, Dialog, Notice
+with `aria-describedby`/`aria-invalid`), Input, Textarea, Select, Checkbox, ChoiceGroup, Dialog, Sheet (non-modal side
+panel: full screen on phones, a 27rem right column on large screens with the page reflowing beside it), Notice
 (status/alert roles), Spinner, Skeleton, Badge, EmptyState, ErrorState, Mark.
 
 ## Rules
@@ -53,3 +54,12 @@ with `aria-describedby`/`aria-invalid`), Input, Textarea, Select, Checkbox, Choi
 - Code blocks: surface panel, Shiki light/dark themes following the app theme; tables scroll sideways in
   a focusable region on small screens. KaTeX display math scrolls rather than overflowing.
 - Review page: `/design/lesson` (dev, or `LUMEN_DESIGN_GALLERY=true`), checked with axe in light and dark.
+
+## Tutor panel
+- A Sheet beside the lesson, so the learner can keep reading and select text to ask about. Escape closes
+  it and returns focus to "Ask the tutor".
+- Learner messages sit in a sunken bubble, right-aligned, with the quoted passage behind the
+  highlighter rule and the mode in small type; tutor answers are plain prose (the lesson renderer at
+  0.9375rem, sans) with no bubble, so long explanations read like the lesson.
+- Modes are a row of radio chips above the box; the selected chip uses the accent fill.
+- Review page: `/design/tutor` (dev, or `LUMEN_DESIGN_GALLERY=true`), checked with axe in light and dark.

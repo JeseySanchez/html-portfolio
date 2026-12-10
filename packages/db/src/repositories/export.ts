@@ -34,6 +34,15 @@ export async function collectUserData(db: Executor, userId: string) {
     if (tree) paths.push(tree);
   }
   const ownedPathIds = pathIds.map((p) => p.id);
+  const [conversations, messages] = await Promise.all([
+    db.selectFrom('conversations').select(['id', 'kind', 'context_type', 'lesson_id', 'path_id', 'title', 'created_at']).where('user_id', '=', userId).orderBy('created_at').execute(),
+    db
+      .selectFrom('messages')
+      .select(['conversation_id', 'role', 'content', 'mode', 'quote', 'status', 'model', 'feedback', 'created_at'])
+      .where('user_id', '=', userId)
+      .orderBy('created_at')
+      .execute(),
+  ]);
   const [lessonProgress, lessonVersions] = await Promise.all([
     db
       .selectFrom('lesson_progress')
@@ -65,6 +74,7 @@ export async function collectUserData(db: Executor, userId: string) {
     generation_jobs: jobs,
     lesson_progress: lessonProgress,
     lesson_versions: lessonVersions,
+    tutor_conversations: conversations.map((c) => ({ ...c, messages: messages.filter((m) => m.conversation_id === c.id) })),
   };
 }
 
@@ -79,6 +89,8 @@ export const EXPORTED_USER_TABLES = [
   'enrollments',
   'generation_jobs',
   'lesson_progress',
+  'conversations',
+  'messages',
 ] as const;
 /** User-keyed tables deliberately excluded from export, with the reason. */
 export const NON_EXPORTED_USER_TABLES: Record<string, string> = {

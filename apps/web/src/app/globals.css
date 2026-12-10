@@ -130,6 +130,14 @@
   }
   .lm-callout-answer[open] > summary { margin-bottom: 0.4em; }
 
+  /* Tutor answers: the lesson prose styles, set smaller and tighter for a side panel. */
+  .lm-lesson.lm-chat { font-size: 0.9375rem; --lesson-leading: 1.6; --lesson-measure: none; }
+  .lm-lesson.lm-chat p,
+  .lm-lesson.lm-chat ul,
+  .lm-lesson.lm-chat ol { margin-block: 0.6em; }
+  .lm-lesson.lm-chat h2,
+  .lm-lesson.lm-chat h3 { font-size: 1em; margin-top: 1em; }
+
   /* Typing caret while a lesson is still being written. */
   .lm-caret {
     display: inline-block;
@@ -142,5 +150,12 @@
   }
   @keyframes lm-blink {
     to { visibility: hidden; }
+  }
+}
+
+/* A side panel (e.g. the tutor) is open: on large screens the page reflows beside it. */
+@media (min-width: 64rem) {
+  html[data-side-panel='open'] body {
+    padding-right: 27rem;
   }
 }

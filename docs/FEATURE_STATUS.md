@@ -18,7 +18,7 @@
 | F9 | Learner model (evidence & mastery) | 2b | ⬜ | | |
 | F10 | Assessments & grading | 2 | ⬜ | | |
 | F11 | Flashcards + FSRS | 2b | ⬜ | | |
-| F12 | AI Tutor (lesson-scoped, 4 modes) | 2 | ⬜ | | |
+| F12 | AI Tutor (lesson-scoped, 4 modes) | 2 | ⚠ | 5 prompt + 1 adapter (abort usage) unit tests; 3 db (ordering, stale replies, RLS: no forged or edited answers) + 4 service tests with a streaming scripted model (history, stop, failure, limits); e2e on `/design/tutor` with a mocked API (streaming, modes, quote, errors, feedback, clear, Escape, axe light/dark) + API auth/CSRF | Side panel on the lesson page (non-modal; full screen on phones; the page reflows beside it on large screens). Streaming answers with Stop; four modes; ask about selected lesson text; suggested starter questions; thumbs up/down; clear conversation; history kept per lesson (D-026). **No live AI call made yet.** Not built: tutor tools, mastery signals (F9), rolling summaries, moderation classifier. |
 | F13 | Notes & bookmarks | 2 | ⬜ | | |
 | F14 | Gap detection + Next Best Action | 2b | ⬜ | | |
 | F15 | Learning Home | 2b | ⬜ | | |
@@ -48,6 +48,13 @@
 3. Rewrite the lesson ("Simpler"): the old version stays until the new one replaces it.
 4. Change Reading settings; scroll halfway, leave, come back: "Continue where you left off" appears.
 5. Mark lessons as read; the path page and Home show progress, and the last one completes the path.
+
+## How to verify F12 locally
+1. Open a written lesson and choose **Ask the tutor**. Pick a suggested question: the answer streams in.
+2. Switch to Socratic and ask for the answer to a self-check: the tutor asks a guiding question instead.
+3. Select a sentence in the lesson while the panel is open, then ask "What does this mean?".
+4. Ask a long question and press Stop: the partial answer stays, marked as stopped.
+5. Reload: the conversation is still there. Rate an answer, then clear the conversation.
 
 ## Known gaps
 - Signed-in Playwright flows and screenshots (need Supabase Auth in CI: `supabase start` + Mailpit).

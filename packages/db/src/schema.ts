@@ -268,6 +268,39 @@ export interface LessonProgressTable {
   updated_at: Generated<Date>;
 }
 
+export type TutorModeValue = 'explain_simply' | 'socratic' | 'step_by_step' | 'real_world';
+export interface ConversationsTable {
+  id: Generated<string>;
+  user_id: string;
+  kind: Generated<'tutor'>;
+  context_type: Generated<'lesson'>;
+  lesson_id: string;
+  path_id: string;
+  title: string | null;
+  created_at: CreatedAt;
+  updated_at: Generated<Date>;
+}
+
+export type MessageRole = 'user' | 'assistant';
+export type MessageStatus = 'streaming' | 'complete' | 'stopped' | 'failed';
+export interface MessagesTable {
+  id: Generated<string>;
+  conversation_id: string;
+  user_id: string;
+  role: MessageRole;
+  content: Generated<string>;
+  mode: TutorModeValue;
+  quote: string | null;
+  status: Generated<MessageStatus>;
+  model: string | null;
+  prompt_id: string | null;
+  prompt_version: number | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  feedback: -1 | 1 | null;
+  created_at: CreatedAt;
+}
+
 export type BloomLevel = 'remember' | 'understand' | 'apply' | 'analyze' | 'evaluate' | 'create';
 export interface LearningObjectivesTable {
   id: Generated<string>;
@@ -324,6 +357,8 @@ export interface Database {
   enrollments: EnrollmentsTable;
   lesson_versions: LessonVersionsTable;
   lesson_progress: LessonProgressTable;
+  conversations: ConversationsTable;
+  messages: MessagesTable;
   'auth.users': AuthUsersTable;
 }
 

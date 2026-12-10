@@ -73,7 +73,7 @@ Each milestone ends with: features verified end-to-end, tests green, responsive 
 | F6 | Concepts, edges, DAG validation (domain), concept de-duplication |
 | F7 | Postgres job queue + worker (D-021); AI learning-path generator with review/edit/accept; optional diagnostic |
 | F8 | Lesson environment: streaming generation, versioning, rendering (MD, KaTeX, code; Mermaid deferred, D-025), progress, reading prefs |
-| F12 | Tutor side panel, 4 modes, persistent conversations, context packets, prompt caching |
+| F12 | Tutor side panel, 4 modes, persistent conversations, context packets, prompt caching (built; D-026) |
 | F10 | Assessment generation, MCQ/TF/fill-in/short-answer, auto + AI rubric grading, feedback |
 | F13 | Notes and bookmarks in lessons |
 

@@ -93,6 +93,13 @@ Each section has a token budget; truncation is by relevance, never mid-sentence.
 
 ## 4. Tutor design
 
+**Built in F12 (D-026):** prompt `tutor@1` (`packages/ai/src/prompts/tutor.ts`): behaviour contract
+(system, cached) + lesson context block (cached) + append-only history with a server-written mode
+system turn before each learner message, and a cache breakpoint on the newest message. Four modes:
+Explain simply, Socratic, Step by step, Real-world examples. The learner can attach selected lesson
+text (`<quoted_passage>`, untrusted). Tools, the post-turn classifier and age-band rules are not built yet.
+The plan below remains the target.
+
 - System prompt = **behaviour contract** (spec §8) + mode instructions + safety rules for the age band.
 - Modes are prompt fragments selected from a registry; in Socratic, Guided Practice, and Challenge
   modes the tutor is told to withhold final answers until the learner has attempted.

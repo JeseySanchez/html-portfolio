@@ -5,7 +5,8 @@ import { AiError, AnthropicTextModel, estimateCostUsd, goalRefinementPrompt, unt
 
 /** Minimal stand-in for the SDK's MessageStream. Test-only (D-014). */
 function fakeClient(message: Partial<Anthropic.Beta.Messages.BetaMessage>, deltas: string[] = []) {
-  const stream = vi.fn(() => ({
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const stream = vi.fn((_params: any, _options?: unknown) => ({
     async *[Symbol.asyncIterator]() {
       for (const text of deltas) yield { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } };
     },
@@ -104,6 +105,51 @@ describe('AnthropicTextModel.streamText', () => {
     for await (const chunk of model.streamText({ feature: 'tutor_chat', promptId: 't', promptVersion: 1, payload: req.payload })) out += chunk;
     expect(out).toBe('Hello');
     expect(records[0]?.feature).toBe('tutor_chat');
+  });
+
+  it('caches the context block and the conversation, and passes system turns through', async () => {
+    const { client, stream } = fakeClient({}, ['ok']);
+    const model = new AnthropicTextModel({ apiKey: 'x', client });
+    const payload = {
+      system: 'contract',
+      context: 'lesson text',
+      cacheConversation: true,
+      messages: [
+        { role: 'system' as const, content: 'Mode: Socratic' },
+        { role: 'user' as const, content: 'Why?' },
+      ],
+    };
+    for await (const _ of model.streamText({ feature: 'tutor_chat', promptId: 't', promptVersion: 1, payload })) void _;
+    const params = stream.mock.calls[0]![0];
+    expect(params.system).toEqual([
+      { type: 'text', text: 'contract', cache_control: { type: 'ephemeral' } },
+      { type: 'text', text: 'lesson text', cache_control: { type: 'ephemeral' } },
+    ]);
+    expect(params.messages).toEqual([
+      { role: 'system', content: 'Mode: Socratic' },
+      { role: 'user', content: [{ type: 'text', text: 'Why?', cache_control: { type: 'ephemeral' } }] },
+    ]);
+  });
+});
+
+describe('AnthropicTextModel.streamText when stopped', () => {
+  it('throws an aborted error and records the usage produced so far', async () => {
+    const stream = vi.fn(() => ({
+      currentMessage: { model: 'claude-opus-5-5', usage: { input_tokens: 500, output_tokens: 40, cache_read_input_tokens: 300, cache_creation_input_tokens: 0 } },
+      async *[Symbol.asyncIterator]() {
+        yield { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Part' } };
+        throw new Anthropic.APIUserAbortError();
+      },
+    }));
+    const client = { beta: { messages: { stream } } } as unknown as Anthropic;
+    const records: AiRequestRecord[] = [];
+    const model = new AnthropicTextModel({ apiKey: 'x', client, observer: (r) => void records.push(r) });
+    let out = '';
+    await expect(async () => {
+      for await (const chunk of model.streamText({ feature: 'tutor_chat', promptId: 't', promptVersion: 1, payload: req.payload })) out += chunk;
+    }).rejects.toMatchObject({ code: 'aborted' });
+    expect(out).toBe('Part');
+    expect(records[0]).toMatchObject({ status: 'error', errorCode: 'aborted', usage: { inputTokens: 500, outputTokens: 40, cacheReadTokens: 300 } });
   });
 });
 

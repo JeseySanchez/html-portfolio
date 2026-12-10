@@ -9,3 +9,4 @@ export * as userExport from './repositories/export';
 export * as jobs from './repositories/jobs';
 export * as curriculum from './repositories/curriculum';
 export * as lessons from './repositories/lessons';
+export * as tutor from './repositories/tutor';

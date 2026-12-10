@@ -67,6 +67,11 @@ test.describe('protected routes', () => {
     expect((await request.get(`/api/lessons/${id}/live`)).status()).toBe(401);
     expect((await request.post(`/api/lessons/${id}/activity`, { data: { seconds: 10, position: 0 } })).status()).toBe(403);
     expect((await request.post(`/api/lessons/${id}/activity`, { data: { seconds: 10, position: 0 }, headers: { origin: 'https://evil.example' } })).status()).toBe(403);
+    // Tutor: reading needs a session; writing also needs a same-origin request.
+    expect((await request.get(`/api/tutor/${id}`)).status()).toBe(401);
+    expect((await request.post(`/api/tutor/${id}/messages`, { data: { content: 'hi', mode: 'socratic' }, headers: { origin: 'https://evil.example' } })).status()).toBe(403);
+    expect((await request.delete(`/api/tutor/${id}`, { headers: { origin: 'https://evil.example' } })).status()).toBe(403);
+    expect((await request.post('/api/tutor/feedback', { data: { messageId: id, feedback: 1 }, headers: { origin: 'https://evil.example' } })).status()).toBe(403);
   });
 
   test('sign-out rejects cross-site posts', async ({ request }) => {

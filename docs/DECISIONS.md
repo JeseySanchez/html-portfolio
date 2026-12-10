@@ -154,3 +154,25 @@ Architecture Decision Records (lightweight). Status values: **Proposed** (awaiti
   light and dark themes). Images are replaced by their description and only http(s) links are kept, so
   generated content never loads remote resources. Mermaid diagrams are **deferred**: the MVP lesson spec
   (PRD M7) doesn't need them, they add a large client bundle, and they need sandboxing (AI_SYSTEM §8).
+
+### D-026: The tutor streams over the web request; conversations are written only by the server
+- **Status:** Accepted in F12. Unlike lessons (D-024), a tutor answer is short (usually under 200 words)
+  and the learner is waiting for it, so `POST /api/tutor/[lessonId]/messages` streams it directly as
+  NDJSON (`start`, `delta`, `done`, `error`). Stop closes the request; the server aborts the model call
+  and keeps what was written as a `stopped` answer. The partial answer is also saved every 1.5 s, so a
+  reload mid-answer loses little; an answer left `streaming` for 3 minutes is marked `failed`.
+- **Security:** `conversations` and `messages` are inserted and updated only through service code
+  (`asSystem`). Through the public REST API a learner can read their rows, set `feedback` on a finished
+  answer, and delete a whole conversation; nothing else (so tutor answers can't be forged or edited).
+  The model is only called from the server; the API key never reaches the browser.
+- **Prompt and caching:** a static behaviour contract (cached) + a lesson context block (cached: lesson
+  text, objectives, level, goal, explanation style, all learner-editable text wrapped as untrusted) +
+  an append-only history. The mode for each answer is a server-written mid-conversation `system`
+  turn before the learner's message, so learner text can never set the mode and earlier turns never
+  change (cache hits on every later turn). History is the last 16 turns within ~24k characters;
+  older turns are dropped with a note. Rolling summaries are deferred until conversations get long.
+- **Limits:** `ai_tutor` rate limit (30, refilling 60 an hour), the monthly AI budget, 2,000 characters
+  per question, 200 messages per conversation (then "Clear conversation"), one answer at a time.
+- **Deferred:** tutor tools (`get_lesson_section`, `search_my_notes`, practice questions), the post-turn
+  signal classifier and gap/misconception context (F9), a moderation classifier for learner text, and
+  conversations outside a lesson.

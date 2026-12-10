@@ -14,14 +14,26 @@ export type AiFeature =
   | 'tutor_signal_classifier';
 
 export interface ChatTurn {
-  role: 'user' | 'assistant';
+  /**
+   * 'system' turns are mid-conversation operator instructions written by our server (never by the
+   * learner), e.g. the tutor mode for the next answer. They keep the history append-only, so the
+   * prompt cache keeps hitting.
+   */
+  role: 'user' | 'assistant' | 'system';
   content: string;
 }
 
 export interface PromptPayload {
   /** Stable instructions. Placed first and cached. Never contains user-supplied text. */
   system: string;
+  /**
+   * Optional stable context (e.g. the lesson a tutor conversation is about), sent as a second system
+   * block with its own cache breakpoint. Learner-editable text inside it must be wrapped with `untrusted()`.
+   */
+  context?: string;
   messages: ChatTurn[];
+  /** Adds a cache breakpoint on the last message, so the next turn of a conversation reuses the history. */
+  cacheConversation?: boolean;
 }
 
 export interface AiUsage {
@@ -56,6 +68,7 @@ export type AiErrorCode =
   | 'auth'
   | 'bad_request'
   | 'network'
+  | 'aborted'
   | 'unknown';
 
 export class AiError extends Error {

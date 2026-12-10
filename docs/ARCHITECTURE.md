@@ -146,6 +146,10 @@
 4. Emits `learning_events`; Next Move cache is invalidated.
 
 ### 6.4 Tutor message
+_Built in F12 as: `POST /api/tutor/[lessonId]/messages` (NDJSON stream) → `tutorService.startTurn()`
+stores the question and an empty answer, then streams; see D-026. Gaps, rolling summaries and the
+classifier (steps 1 and 3 below) are not built yet._
+
 1. Route handler (SSE) → `tutorService.reply()` builds a **context packet** (learner profile summary,
    current lesson excerpt, objective, top gaps, last N turns + rolling summary).
 2. Streams Claude output to the client; persists the final message, token usage, and prompt version.
