@@ -140,6 +140,13 @@ panel: full screen on phones, a 27rem right column on large screens with the pag
   search words marked, then "Open at this passage" and what matched ("Matches your words", "Close in
   meaning"). Passages that matched by meaning only have no marks. One muted line under the heading says
   whether meaning was used, and if not, why. Errors are a notice in place of the results.
-- Review page: `/design/research` (`?view=empty|processing|notebook|reader|pending-reader|search|search-words|search-none|search-error`),
+- "Ask your sources" is its own page under the notebook. The learner's turns sit to the right in a sunken
+  panel labelled with the mode; answers are bordered panels in the reading style. A citation is a small
+  numbered chip after the sentence it supports (accent tint; muted grey when the source was removed; a dashed
+  "?" when the claim couldn't be confirmed). Under each finished answer: a *Sources* list (number, title and
+  page, the quoted sentences, "Open at this passage"), a muted line when citations were dropped, and
+  thumbs for feedback. "Beyond your sources:" paragraphs have a rule on the left and muted text. The modes
+  are a row of pill radios above the question box; Enter sends, and Ask becomes Stop while streaming.
+- Review page: `/design/research` (`?view=empty|processing|notebook|reader|pending-reader|search|search-words|search-none|search-error|ask|ask-streaming|ask-empty|ask-no-sources|ask-unavailable|ask-full`),
   checked with axe in light and dark.
 

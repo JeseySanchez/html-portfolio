@@ -20,4 +20,6 @@ export type { NextMovesView } from './next-moves';
 export * as homeService from './home';
 export type { HomeView } from './home';
 export * as researchService from './research';
+export * as researchAnswerService from './research-answers';
+export type { ResearchConversationView, ResearchMessageView, CitationView, ResearchStreamEvent } from './research-answers';
 export type { NotebooksView, NotebookView, SourceRowView, ReaderView, SourceDisplayStatus, SearchResponse, SearchResult, MeaningNote } from './research';

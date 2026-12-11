@@ -161,3 +161,74 @@ describe('goal refinement prompt', () => {
     expect(payload.messages[0]!.content).toContain('mathematics: Mathematics');
   });
 });
+
+describe('AnthropicTextModel.streamCited', () => {
+  const cited = {
+    feature: 'research_answer' as const,
+    promptId: 'research_answer',
+    promptVersion: 1,
+    system: 'rules',
+    history: [
+      { role: 'user' as const, content: 'earlier question' },
+      { role: 'assistant' as const, content: 'earlier answer' },
+    ],
+    results: [{ source: 'chunk:1', title: 'Biology, page 3', blocks: ['Osmosis moves water. ', 'Cells swell.'] }],
+    question: '<question>\nWhat is osmosis?\n</question>',
+  };
+
+  it('sends passages as citable search results before the question and returns cited blocks', async () => {
+    const { client, stream } = fakeClient(
+      {
+        content: [
+          { type: 'text', text: 'Osmosis moves water.', citations: [{ type: 'search_result_location', search_result_index: 0, start_block_index: 0, end_block_index: 1, cited_text: 'Osmosis moves water. ', source: 'chunk:1', title: 'Biology, page 3' }] },
+          { type: 'text', text: ' That is all.', citations: null },
+        ] as Anthropic.Beta.Messages.BetaMessage['content'],
+      },
+      ['Osmosis moves water.', ' That is all.'],
+    );
+    const records: AiRequestRecord[] = [];
+    const model = new AnthropicTextModel({ apiKey: 'x', client, observer: (r) => void records.push(r) });
+    const events = [];
+    for await (const e of model.streamCited(cited)) events.push(e);
+    expect(events.slice(0, 2)).toEqual([
+      { type: 'text', text: 'Osmosis moves water.' },
+      { type: 'text', text: ' That is all.' },
+    ]);
+    expect(events[2]).toMatchObject({
+      type: 'done',
+      blocks: [
+        { text: 'Osmosis moves water.', citations: [{ resultIndex: 0, startBlock: 0, endBlock: 1, citedText: 'Osmosis moves water. ' }] },
+        { text: ' That is all.', citations: [] },
+      ],
+    });
+    const params = stream.mock.calls[0]![0];
+    expect(params.messages.slice(0, 2)).toEqual(cited.history);
+    expect(params.messages[2]).toEqual({
+      role: 'user',
+      content: [
+        {
+          type: 'search_result',
+          source: 'chunk:1',
+          title: 'Biology, page 3',
+          content: [
+            { type: 'text', text: 'Osmosis moves water. ' },
+            { type: 'text', text: 'Cells swell.' },
+          ],
+          citations: { enabled: true },
+        },
+        { type: 'text', text: cited.question },
+      ],
+    });
+    expect(records[0]).toMatchObject({ feature: 'research_answer', status: 'ok' });
+  });
+
+  it('throws on a refusal and records it', async () => {
+    const { client } = fakeClient({ stop_reason: 'refusal' }, []);
+    const records: AiRequestRecord[] = [];
+    const model = new AnthropicTextModel({ apiKey: 'x', client, observer: (r) => void records.push(r) });
+    await expect(async () => {
+      for await (const _ of model.streamCited(cited)) void _;
+    }).rejects.toMatchObject({ code: 'refused' });
+    await vi.waitFor(() => expect(records[0]?.status).toBe('refused'));
+  });
+});

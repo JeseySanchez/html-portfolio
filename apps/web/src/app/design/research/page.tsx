@@ -1,6 +1,7 @@
-import type { NotebooksView, NotebookView, ReaderView, SearchResponse, SearchResult } from '@lumen/core';
+import type { NotebooksView, NotebookView, ReaderView, ResearchConversationView, SearchResponse, SearchResult } from '@lumen/core';
 import { buildSnippet, queryTerms } from '@lumen/core/domain';
 import { notFound } from 'next/navigation';
+import { AskBody } from '@/components/research/ask-body';
 import { NotebookBody } from '@/components/research/notebook-body';
 import { NotebookList } from '@/components/research/notebook-list';
 import { SourceBody } from '@/components/research/source-body';
@@ -79,12 +80,53 @@ const wordsOnly: SearchResponse = {
   coverage: { total: 61, embedded: 0 },
   meaning: { used: false, note: 'not_configured' },
 };
+const OSMOSIS = TEXT.slice(TEXT.indexOf('Osmosis is'));
+const cite = (ordinal: number, sourceId: string | null, sourceTitle: string, page: number | null, quote: string, at: number) => ({ ordinal, sourceId, sourceTitle, pageStart: page, pageEnd: page, at, len: quote.length, quote });
+const conversation: ResearchConversationView = {
+  notebook: { id: id(1), title: 'Cell biology' },
+  available: true,
+  hasReadySources: true,
+  full: false,
+  messages: [
+    { id: id(201), role: 'user', mode: 'ask', content: 'How does water get across a cell membrane?', status: 'complete', feedback: null, citations: [], dropped: 0 },
+    {
+      id: id(202),
+      role: 'assistant',
+      mode: 'ask',
+      status: 'complete',
+      feedback: 1,
+      dropped: 1,
+      content: [
+        'Water crosses mainly by **osmosis**: it moves through a selectively permeable membrane from the side with fewer dissolved particles to the side with more [[1]]. That is why a cell in pure water swells and one in very salty water shrinks [[2]].',
+        '',
+        'Much of that water passes through **aquaporins**, channel proteins that let water through in single file while blocking ions [[3]]. Kidney cells are especially rich in them [[?]]',
+        '',
+        'Beyond your sources: aquaporins were discovered by Peter Agre, who shared the 2003 Nobel Prize in Chemistry for the work.',
+      ].join('\n'),
+      citations: [
+        cite(1, id(11), 'Molecular biology of the cell, chapter 11', 14, OSMOSIS.slice(0, OSMOSIS.indexOf(' A cell')), 30_000 + TEXT.indexOf('Osmosis is')),
+        cite(2, id(13), 'Osmosis, in my own words', null, 'Water goes towards the side that has more dissolved stuff, until both sides are balanced or the pressure stops it.', 112),
+        cite(3, null, 'Membrane transport slides', 4, 'Aquaporins are channel proteins that let H₂O molecules through in single file at a very high rate, while blocking ions.', 0),
+      ],
+    },
+    { id: id(203), role: 'user', mode: 'compare', content: 'Compare simple diffusion and active transport.', status: 'complete', feedback: null, citations: [], dropped: 0 },
+  ],
+};
+const streaming: ResearchConversationView = {
+  ...conversation,
+  messages: [
+    ...conversation.messages,
+    { id: id(204), role: 'assistant', mode: 'compare', status: 'streaming', feedback: null, citations: [], dropped: 0, content: 'Both move solutes across the membrane, but they differ in what drives them.\n\n**Simple diffusion** needs no protein and no energy: small nonpolar molecules dissolve in the bilayer and' },
+  ],
+};
+const emptyConversation: ResearchConversationView = { ...conversation, messages: [] };
 const readyOnly = { ...notebook, sources: notebook.sources.filter((s) => s.status !== 'processing') };
 
 /**
  * Research Lab screens on fixed data, for visual, accessibility and interaction review:
  * ?view=list (default), ?view=empty, ?view=notebook, ?view=reader, ?view=processing, and search:
- * ?view=search, ?view=search-words, ?view=search-none, ?view=search-error.
+ * ?view=search, ?view=search-words, ?view=search-none, ?view=search-error, and questions:
+ * ?view=ask, ?view=ask-streaming, ?view=ask-empty, ?view=ask-no-sources, ?view=ask-unavailable, ?view=ask-full.
  * Not served in production; buttons call the real server actions, which refuse a signed-out visitor.
  */
 export default async function ResearchDesignPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
@@ -92,7 +134,19 @@ export default async function ResearchDesignPage({ searchParams }: { searchParam
   const { view } = await searchParams;
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-6 py-12">
-      {view === 'notebook' ? (
+      {view === 'ask' ? (
+        <AskBody view={conversation} />
+      ) : view === 'ask-streaming' ? (
+        <AskBody view={streaming} />
+      ) : view === 'ask-empty' ? (
+        <AskBody view={emptyConversation} />
+      ) : view === 'ask-no-sources' ? (
+        <AskBody view={{ ...emptyConversation, hasReadySources: false }} />
+      ) : view === 'ask-unavailable' ? (
+        <AskBody view={{ ...emptyConversation, available: false }} />
+      ) : view === 'ask-full' ? (
+        <AskBody view={{ ...conversation, full: true }} />
+      ) : view === 'notebook' ? (
         <NotebookBody view={readyOnly} />
       ) : view === 'search' ? (
         <NotebookBody view={readyOnly} search={{ query: QUERY, response: hybrid, error: null }} />

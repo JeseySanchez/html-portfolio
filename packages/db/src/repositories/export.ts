@@ -89,6 +89,20 @@ export async function collectUserData(db: Executor, userId: string) {
     .where('user_id', '=', userId)
     .orderBy('day')
     .execute();
+  const [researchMessages, researchCitations] = await Promise.all([
+    db
+      .selectFrom('research_messages')
+      .select(['id', 'notebook_id', 'role', 'content', 'mode', 'status', 'feedback', 'model', 'created_at'])
+      .where('user_id', '=', userId)
+      .orderBy('created_at')
+      .execute(),
+    db
+      .selectFrom('research_citations')
+      .select(['message_id', 'ordinal', 'source_id', 'source_title', 'page_start', 'page_end', 'char_start', 'char_end', 'quote'])
+      .where('user_id', '=', userId)
+      .orderBy('ordinal')
+      .execute(),
+  ]);
   const [notebooks, sources, sourceTexts, chunks] = await Promise.all([
     db.selectFrom('notebooks').select(['id', 'title', 'description', 'created_at', 'updated_at']).where('user_id', '=', userId).orderBy('created_at').execute(),
     db
@@ -181,6 +195,9 @@ export async function collectUserData(db: Executor, userId: string) {
           outline: sourceTexts.find((t) => t.source_id === src.id)?.outline ?? null,
           chunks: chunks.filter((c) => c.source_id === src.id),
         })),
+      conversation: researchMessages
+        .filter((m) => m.notebook_id === n.id)
+        .map(({ notebook_id: _notebook, ...m }) => ({ ...m, citations: researchCitations.filter((c) => c.message_id === m.id).map(({ message_id: _message, ...c }) => c) })),
     })),
     learner_model: { concepts: conceptStates, evidence, recommendations },
     flashcards: cards.map((c) => ({ ...c, schedule: schedules.find((s) => s.card_id === c.id) ?? null, reviews: reviews.filter((r) => r.card_id === c.id) })),
@@ -217,6 +234,8 @@ export const EXPORTED_USER_TABLES = [
   'sources',
   'source_texts',
   'document_chunks',
+  'research_messages',
+  'research_citations',
 ] as const;
 /** User-keyed tables deliberately excluded from export, with the reason. */
 export const NON_EXPORTED_USER_TABLES: Record<string, string> = {

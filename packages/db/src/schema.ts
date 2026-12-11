@@ -443,6 +443,8 @@ export interface Database {
   sources: SourcesTable;
   source_texts: SourceTextsTable;
   document_chunks: DocumentChunksTable;
+  research_messages: ResearchMessagesTable;
+  research_citations: ResearchCitationsTable;
   'auth.users': AuthUsersTable;
 }
 
@@ -638,4 +640,39 @@ export interface DocumentChunksTable {
   /** pgvector literal ('[0.1,0.2,…]') on write; string on read (select it only to test). */
   embedding: ColumnType<string | null, string | null | undefined, string | null>;
   embedding_model: string | null;
+}
+
+export type ResearchModeValue = 'ask' | 'summarise' | 'compare' | 'contradictions' | 'concepts';
+export interface ResearchMessagesTable {
+  id: Generated<string>;
+  notebook_id: string;
+  user_id: string;
+  role: MessageRole;
+  content: Generated<string>;
+  mode: ResearchModeValue;
+  status: Generated<MessageStatus>;
+  passage_count: number | null;
+  dropped_citations: number | null;
+  model: string | null;
+  prompt_id: string | null;
+  prompt_version: number | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  feedback: -1 | 1 | null;
+  created_at: CreatedAt;
+}
+
+export interface ResearchCitationsTable {
+  id: Generated<string>;
+  message_id: string;
+  user_id: string;
+  ordinal: number;
+  source_id: string | null;
+  chunk_id: string | null;
+  source_title: string;
+  page_start: number | null;
+  page_end: number | null;
+  char_start: number;
+  char_end: number;
+  quote: string;
 }

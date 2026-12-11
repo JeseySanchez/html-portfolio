@@ -10,6 +10,9 @@ import {
   type AiObserver,
   type AiRequestRecord,
   type AiUsage,
+  type CitedBlock,
+  type CitedStreamEvent,
+  type CitedStreamRequest,
   type PromptPayload,
   type StructuredRequest,
   type TextModel,
@@ -99,6 +102,66 @@ export class AnthropicTextModel implements TextModel {
     await this.report(req, message.model, started, message.stop_reason, 'ok', usageOf(message), null);
   }
 
+  async *streamCited(req: CitedStreamRequest): AsyncIterable<CitedStreamEvent> {
+    const route = this.routes[req.feature];
+    const started = Date.now();
+    let message: FinalMessage;
+    let stream: ReturnType<typeof this.client.beta.messages.stream> | undefined;
+    const cache = { type: 'ephemeral' as const };
+    const history = req.history.map((m) => ({ role: m.role, content: m.content }));
+    const final = {
+      role: 'user' as const,
+      content: [
+        ...req.results.map((r) => ({
+          type: 'search_result' as const,
+          source: r.source,
+          title: r.title,
+          content: r.blocks.map((text) => ({ type: 'text' as const, text })),
+          citations: { enabled: true },
+        })),
+        { type: 'text' as const, text: req.question },
+      ],
+    };
+    try {
+      stream = this.client.beta.messages.stream(
+        {
+          model: route.model,
+          max_tokens: req.maxTokens ?? route.maxTokens,
+          system: [{ type: 'text' as const, text: req.system, cache_control: cache }],
+          messages: [...history, final],
+          output_config: { effort: route.effort },
+          betas: [FALLBACK_BETA],
+          fallbacks: 'default' as const,
+        },
+        req.signal ? { signal: req.signal } : undefined,
+      );
+      for await (const event of stream) {
+        if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') yield { type: 'text', text: event.delta.text };
+      }
+      message = await stream.finalMessage();
+    } catch (error) {
+      const aiError = toAiError(error);
+      const partial = stream?.currentMessage;
+      await this.report(req, partial?.model ?? route.model, started, null, 'error', partial ? usageOf(partial) : zeroUsage(), aiError.code);
+      throw aiError;
+    }
+    this.assertUsableStop(message, req, started);
+    const blocks: CitedBlock[] = [];
+    for (const block of message.content) {
+      if (block.type !== 'text') continue;
+      blocks.push({
+        text: block.text,
+        citations: (block.citations ?? []).flatMap((c) =>
+          c.type === 'search_result_location'
+            ? [{ resultIndex: c.search_result_index, startBlock: c.start_block_index, endBlock: c.end_block_index, citedText: c.cited_text }]
+            : [],
+        ),
+      });
+    }
+    const record = await this.report(req, message.model, started, message.stop_reason, 'ok', usageOf(message), null);
+    yield { type: 'done', blocks, record };
+  }
+
   private baseParams(route: FeatureRoute, payload: PromptPayload, maxTokens: number | undefined) {
     const cache = { type: 'ephemeral' as const };
     // Stable system prompt first, cached; then stable context, cached; volatile content lives in messages (AI_SYSTEM.md §1.2).
@@ -121,7 +184,7 @@ export class AnthropicTextModel implements TextModel {
   }
 
   /** Throws (after recording) when the response cannot be used. */
-  private assertUsableStop(message: FinalMessage, req: StructuredRequest<z.ZodType> | TextStreamRequest, started: number) {
+  private assertUsableStop(message: FinalMessage, req: StructuredRequest<z.ZodType> | TextStreamRequest | CitedStreamRequest, started: number) {
     if (message.stop_reason === 'refusal') {
       void this.report(req, message.model, started, 'refusal', 'refused', usageOf(message), 'refused');
       throw new AiError('refused', 'The AI declined this request');

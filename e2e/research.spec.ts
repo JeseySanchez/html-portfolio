@@ -99,7 +99,101 @@ test.describe('research lab', () => {
     await expect(page).toHaveURL(/\/design\/research\?q=osmosis$/);
   });
 
+  test('shows an answer with citations that open at their passage', async ({ page }) => {
+    await page.goto('/design/research?view=ask');
+    const answer = page.getByRole('article', { name: 'Answer' }).first();
+    const chip = answer.getByRole('link', { name: 'Source 1: Molecular biology of the cell, chapter 11, page 14' });
+    await expect(chip).toHaveAttribute('href', /^\/sources\/[0-9a-f-]+\?at=\d+&len=\d+$/);
+    await expect(answer.getByText('(not confirmed by your sources)')).toBeAttached();
+    await expect(answer.getByText(/Membrane transport slides, page 4, removed from the notebook/)).toBeAttached();
+    await expect(answer.getByText(/^Beyond your sources:/)).toBeVisible();
+    await expect(answer.getByRole('heading', { name: 'Sources' })).toBeVisible();
+    await expect(answer.getByRole('link', { name: 'Open at this passage' })).toHaveCount(2);
+    await expect(answer.getByText('This source was removed from the notebook.')).toBeVisible();
+    await expect(answer.getByText(/1 citation was removed/)).toBeVisible();
+    await expect(answer.getByRole('button', { name: 'Helpful', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('choosing what to do changes the prompt', async ({ page }) => {
+    await page.goto('/design/research?view=ask-empty');
+    await expect(page.getByRole('heading', { name: 'Ask about your sources' })).toBeVisible();
+    const box = page.getByRole('textbox', { name: 'Your question' });
+    await expect(box).toHaveAttribute('placeholder', 'Ask anything your sources might answer');
+    await page.getByText('Find contradictions', { exact: true }).click();
+    await expect(page.getByRole('radio', { name: 'Find contradictions' })).toBeChecked();
+    await expect(box).not.toHaveAttribute('placeholder', 'Ask anything your sources might answer');
+    await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeDisabled();
+  });
+
+  test('streams an answer, then shows its citations', async ({ page }) => {
+    let body: unknown = null;
+    await page.route('**/api/notebooks/*/questions', async (route) => {
+      body = route.request().postDataJSON();
+      const lines = [
+        { type: 'start', userMessageId: 'u1', assistantMessageId: 'a1', passages: 4 },
+        { type: 'delta', text: 'Water crosses by ' },
+        { type: 'delta', text: 'osmosis.' },
+        {
+          type: 'done',
+          status: 'complete',
+          content: 'Water crosses by osmosis [[1]].',
+          dropped: 0,
+          citations: [{ ordinal: 1, sourceId: '00000000-0000-4000-8000-000000000013', sourceTitle: 'Osmosis, in my own words', pageStart: null, pageEnd: null, at: 0, len: 40, quote: 'Osmosis is just water moving across a membrane.' }],
+        },
+      ];
+      await route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: lines.map((l) => JSON.stringify(l)).join('\n') + '\n' });
+    });
+    await page.goto('/design/research?view=ask-empty');
+    await page.getByText('Summarise', { exact: true }).click();
+    const box = page.getByRole('textbox', { name: 'Your question' });
+    await box.fill('How does water cross?');
+    await box.press('Enter');
+    const answer = page.getByRole('article', { name: 'Answer' });
+    await expect(answer.getByRole('link', { name: 'Source 1: Osmosis, in my own words' })).toBeVisible();
+    await expect(answer.getByText('Osmosis is just water moving across a membrane.')).toBeVisible();
+    await expect(page.getByText('How does water cross?')).toBeVisible();
+    await expect(box).toHaveValue('');
+    expect(body).toEqual({ content: 'How does water cross?', mode: 'summarise' });
+  });
+
+  test('shows why a question was refused', async ({ page }) => {
+    await page.route('**/api/notebooks/*/questions', (route) =>
+      route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'Nothing in this notebook’s sources matches that question.' }) }),
+    );
+    await page.goto('/design/research?view=ask-empty');
+    const box = page.getByRole('textbox', { name: 'Your question' });
+    await box.fill('Who won the 1998 World Cup?');
+    await page.getByRole('button', { name: 'Ask', exact: true }).click();
+    await expect(page.getByText('Nothing in this notebook’s sources matches that question.')).toBeVisible();
+    await expect(box).toHaveValue('Who won the 1998 World Cup?');
+  });
+
+  test('clears the conversation after confirming', async ({ page }) => {
+    await page.route('**/api/notebooks/*/conversation', (route) => route.fulfill({ status: 204 }));
+    await page.goto('/design/research?view=ask');
+    await page.getByRole('button', { name: 'Clear conversation' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Clear conversation' }).click();
+    await expect(page.getByRole('heading', { name: 'Ask about your sources' })).toBeVisible();
+  });
+
+  test('explains when questions can’t be asked yet', async ({ page }) => {
+    await page.goto('/design/research?view=ask-no-sources');
+    await expect(page.getByText('Questions can be asked once a source has finished processing.')).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Your question' })).toBeDisabled();
+    await page.goto('/design/research?view=ask-full');
+    await expect(page.getByText('This conversation is full. Clear it to start a new one.')).toBeVisible();
+  });
+
+  test('the notebook links to its questions', async ({ page }) => {
+    await page.goto('/design/research?view=notebook');
+    await expect(page.getByRole('link', { name: 'Ask your sources' })).toHaveAttribute('href', /\/notebooks\/[0-9a-f-]+\/ask$/);
+  });
+
   for (const [view, scheme] of [
+    ['ask', 'light'],
+    ['ask', 'dark'],
+    ['ask-streaming', 'light'],
+    ['ask-no-sources', 'dark'],
     ['', 'light'],
     ['search', 'light'],
     ['search', 'dark'],

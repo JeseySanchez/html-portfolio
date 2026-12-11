@@ -131,6 +131,8 @@ export const TABLE_COLUMNS = {
   sources: ['id', 'notebook_id', 'user_id', 'kind', 'title', 'file_name', 'storage_path', 'bytes', 'sha256', 'status', 'error', 'meta', 'created_at', 'updated_at', 'ready_at'],
   source_texts: ['source_id', 'user_id', 'text', 'parts', 'outline'],
   document_chunks: ['id', 'source_id', 'user_id', 'ordinal', 'text', 'token_count', 'page_start', 'page_end', 'heading_path', 'char_start', 'char_end', 'notebook_id', 'tsv', 'embedding', 'embedding_model'],
+  research_messages: ['id', 'notebook_id', 'user_id', 'role', 'content', 'mode', 'status', 'passage_count', 'dropped_citations', 'model', 'prompt_id', 'prompt_version', 'input_tokens', 'output_tokens', 'feedback', 'created_at'],
+  research_citations: ['id', 'message_id', 'user_id', 'ordinal', 'source_id', 'chunk_id', 'source_title', 'page_start', 'page_end', 'char_start', 'char_end', 'quote'],
   conversations: ['id', 'user_id', 'kind', 'context_type', 'lesson_id', 'path_id', 'title', 'created_at', 'updated_at'],
   messages: [
     'id',

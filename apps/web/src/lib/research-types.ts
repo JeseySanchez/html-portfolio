@@ -1,2 +1,2 @@
 // Types shared by the Research Lab components and pages (type-only, so components don't import services).
-export type { NotebooksView, NotebookView, SourceRowView, ReaderView, SourceDisplayStatus, SearchResponse, SearchResult, MeaningNote } from '@lumen/core';
+export type { NotebooksView, NotebookView, SourceRowView, ReaderView, SourceDisplayStatus, SearchResponse, SearchResult, MeaningNote, ResearchConversationView, ResearchMessageView, CitationView, ResearchStreamEvent } from '@lumen/core';

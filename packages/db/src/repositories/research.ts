@@ -1,6 +1,6 @@
 import { sql } from 'kysely';
 import type { Executor } from '../client';
-import type { SourceKind, SourceStatus } from '../schema';
+import type { ResearchModeValue, SourceKind, SourceStatus } from '../schema';
 
 // Research Lab notebooks and sources (R1, D-034). Reads run as the learner (RLS); writes run as the
 // system after the service has checked ownership and limits.
@@ -376,4 +376,176 @@ export async function chunksForResults(db: Executor, ids: string[]) {
     ])
     .where('document_chunks.id', 'in', ids)
     .execute();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Questions answered from sources (R3, D-036). One conversation per notebook.
+
+const RESEARCH_MESSAGE_COLUMNS = ['id', 'role', 'content', 'mode', 'status', 'feedback', 'passage_count', 'dropped_citations', 'created_at'] as const;
+
+/** Locks the notebook row so only one answer can start at a time. */
+export async function lockNotebook(db: Executor, notebookId: string) {
+  await db.selectFrom('notebooks').select('id').where('id', '=', notebookId).forUpdate().executeTakeFirst();
+}
+
+/** The newest `limit` messages of a notebook's conversation, oldest first. */
+export async function listResearchMessages(db: Executor, notebookId: string, limit = 100) {
+  const rows = await db
+    .selectFrom('research_messages')
+    .select(RESEARCH_MESSAGE_COLUMNS)
+    .where('notebook_id', '=', notebookId)
+    .orderBy('created_at', 'desc')
+    .orderBy('id', 'desc')
+    .limit(limit)
+    .execute();
+  return rows.reverse();
+}
+
+export async function countResearchMessages(db: Executor, notebookId: string) {
+  const row = await db.selectFrom('research_messages').select((eb) => eb.fn.countAll<string>().as('n')).where('notebook_id', '=', notebookId).executeTakeFirst();
+  return Number(row?.n ?? 0);
+}
+
+export async function citationsForMessages(db: Executor, messageIds: string[]) {
+  if (messageIds.length === 0) return [];
+  return db
+    .selectFrom('research_citations')
+    .select(['message_id', 'ordinal', 'source_id', 'source_title', 'page_start', 'page_end', 'char_start', 'char_end', 'quote'])
+    .where('message_id', 'in', messageIds)
+    .orderBy('message_id')
+    .orderBy('ordinal')
+    .execute();
+}
+
+/** An answer still being written, if it started less than `staleAfterSec` seconds ago. */
+export async function activeResearchReply(db: Executor, notebookId: string, staleAfterSec: number) {
+  return db
+    .selectFrom('research_messages')
+    .select(['id'])
+    .where('notebook_id', '=', notebookId)
+    .where('status', '=', 'streaming')
+    .where('created_at', '>', sql<Date>`now() - make_interval(secs => ${staleAfterSec})`)
+    .executeTakeFirst();
+}
+
+export async function failStaleResearchReplies(db: Executor, notebookId: string, staleAfterSec: number) {
+  await db
+    .updateTable('research_messages')
+    .set({ status: 'failed' })
+    .where('notebook_id', '=', notebookId)
+    .where('status', '=', 'streaming')
+    .where('created_at', '<=', sql<Date>`now() - make_interval(secs => ${staleAfterSec})`)
+    .execute();
+}
+
+/** Stores the question and an empty answer that streams in. */
+export async function startResearchTurn(
+  db: Executor,
+  input: { notebookId: string; userId: string; content: string; mode: ResearchModeValue; promptId: string; promptVersion: number; passageCount: number },
+) {
+  const user = await db
+    .insertInto('research_messages')
+    .values({ notebook_id: input.notebookId, user_id: input.userId, role: 'user', content: input.content, mode: input.mode, status: 'complete' })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  const assistant = await db
+    .insertInto('research_messages')
+    .values({
+      notebook_id: input.notebookId,
+      user_id: input.userId,
+      role: 'assistant',
+      mode: input.mode,
+      status: 'streaming',
+      prompt_id: input.promptId,
+      prompt_version: input.promptVersion,
+      passage_count: input.passageCount,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await db.updateTable('notebooks').set({ updated_at: sql`now()` }).where('id', '=', input.notebookId).execute();
+  return { userMessageId: user.id, assistantMessageId: assistant.id };
+}
+
+export async function writePartialResearchReply(db: Executor, messageId: string, content: string) {
+  await db.updateTable('research_messages').set({ content }).where('id', '=', messageId).where('status', '=', 'streaming').execute();
+}
+
+export interface CitationInput {
+  ordinal: number;
+  sourceId: string;
+  chunkId: string;
+  sourceTitle: string;
+  pageStart: number | null;
+  pageEnd: number | null;
+  charStart: number;
+  charEnd: number;
+  quote: string;
+}
+
+/** Finishes an answer and stores its citations. False if it was no longer streaming. */
+export async function finishResearchReply(
+  db: Executor,
+  messageId: string,
+  userId: string,
+  input: {
+    content: string;
+    status: 'complete' | 'stopped' | 'failed';
+    model: string | null;
+    inputTokens: number | null;
+    outputTokens: number | null;
+    droppedCitations: number | null;
+    citations: CitationInput[];
+  },
+) {
+  const row = await db
+    .updateTable('research_messages')
+    .set({
+      content: input.content,
+      status: input.status,
+      model: input.model,
+      input_tokens: input.inputTokens,
+      output_tokens: input.outputTokens,
+      dropped_citations: input.droppedCitations,
+    })
+    .where('id', '=', messageId)
+    .where('status', '=', 'streaming')
+    .returning('id')
+    .executeTakeFirst();
+  if (!row) return false;
+  if (input.citations.length > 0) {
+    // A source removed while the answer was written: keep the citation as text, without links.
+    const live = new Set(
+      (await db.selectFrom('document_chunks').select('id').where('id', 'in', input.citations.map((c) => c.chunkId)).execute()).map((r) => r.id),
+    );
+    await db
+      .insertInto('research_citations')
+      .values(
+        input.citations.map((c) => ({
+          message_id: messageId,
+          user_id: userId,
+          ordinal: c.ordinal,
+          source_id: live.has(c.chunkId) ? c.sourceId : null,
+          chunk_id: live.has(c.chunkId) ? c.chunkId : null,
+          source_title: c.sourceTitle.slice(0, 300),
+          page_start: c.pageStart,
+          page_end: c.pageEnd,
+          char_start: c.charStart,
+          char_end: c.charEnd,
+          quote: c.quote.slice(0, 4000),
+        })),
+      )
+      .execute();
+  }
+  return true;
+}
+
+/** Rates an answer. Runs as the learner: RLS limits it to their own finished answers. */
+export async function setResearchFeedback(db: Executor, messageId: string, feedback: -1 | 1 | null) {
+  const row = await db.updateTable('research_messages').set({ feedback }).where('id', '=', messageId).returning('id').executeTakeFirst();
+  return Boolean(row);
+}
+
+/** "Clear conversation". Runs as the learner. */
+export async function clearResearchConversation(db: Executor, notebookId: string) {
+  await db.deleteFrom('research_messages').where('notebook_id', '=', notebookId).execute();
 }

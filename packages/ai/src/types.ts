@@ -12,6 +12,7 @@ export type AiFeature =
   | 'short_answer_grading'
   | 'flashcard_generation'
   | 'tutor_signal_classifier'
+  | 'research_answer'
   | 'source_embedding'
   | 'search_query_embedding';
 
@@ -105,6 +106,48 @@ export interface TextStreamRequest {
   signal?: AbortSignal;
 }
 
+/** A retrieved passage sent as a citable search result. Each block is the smallest unit the model can cite. */
+export interface CitableResult {
+  /** Opaque id we can map back (e.g. `chunk:<uuid>`). */
+  source: string;
+  title: string;
+  blocks: string[];
+}
+
+/** A question answered from search results with citations enabled. */
+export interface CitedStreamRequest {
+  feature: TextFeature;
+  promptId: string;
+  promptVersion: number;
+  /** Stable instructions, cached. Never contains user-supplied text. */
+  system: string;
+  /** Earlier turns as plain text (their passages are not re-sent). */
+  history: ChatTurn[];
+  /** Passages for this question, sent before it in the final user turn. */
+  results: CitableResult[];
+  /** The final user text, after the results: the learner's question with the mode's instructions. */
+  question: string;
+  maxTokens?: number;
+  signal?: AbortSignal;
+}
+
+/** One citation as the model returned it: a block range in one of the request's results. */
+export interface RawCitation {
+  resultIndex: number;
+  startBlock: number;
+  /** Exclusive. */
+  endBlock: number;
+  citedText: string;
+}
+
+/** A text block of the answer with the citations the model attached to it. */
+export interface CitedBlock {
+  text: string;
+  citations: RawCitation[];
+}
+
+export type CitedStreamEvent = { type: 'text'; text: string } | { type: 'done'; blocks: CitedBlock[]; record: AiRequestRecord | null };
+
 /** Called once per request with metadata for the ledger. Implemented by the services layer. */
 export type AiObserver = (record: AiRequestRecord) => void | Promise<void>;
 
@@ -114,6 +157,8 @@ export interface TextModel {
   generateStructured<S extends z.ZodType>(req: StructuredRequest<S>): Promise<{ data: z.infer<S>; record: AiRequestRecord }>;
   /** Streams text deltas. The final record is delivered to the observer when the stream ends. */
   streamText(req: TextStreamRequest): AsyncIterable<string>;
+  /** Streams an answer grounded in search results; the final event carries the answer's blocks and citations. */
+  streamCited?(req: CitedStreamRequest): AsyncIterable<CitedStreamEvent>;
 }
 
 export type EmbeddingInputType = 'document' | 'query';

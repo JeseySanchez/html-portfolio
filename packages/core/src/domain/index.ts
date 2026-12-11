@@ -14,3 +14,4 @@ export * from './gaps';
 export * from './next-action';
 export * from './study';
 export * from './research';
+export * from './research-answers';

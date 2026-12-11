@@ -479,25 +479,18 @@ const querySchema = z
   );
 
 /**
- * Finds passages in one notebook by their words (Postgres full-text search) and, when an
- * embedding model is configured and the notebook is indexed, by meaning; the two rankings are
- * fused. Reads run as the learner, so row security limits them to their own sources.
+ * Retrieval shared by search and answers: words (all of them for search, any of the key terms for a
+ * question) and meaning, fused. Reads run as the learner. Consumes no rate limit; callers do.
  */
-export async function searchNotebook(ctx: ServiceContext, userId: string, notebookId: string, rawQuery: string): Promise<SearchResponse> {
-  assertUuid(notebookId);
-  const parsed = querySchema.safeParse(rawQuery);
-  if (!parsed.success) throw validationError(parsed.error.issues.map((i) => ({ ...i, path: ['q'] })));
-  const query = parsed.data;
-  if (!(await ops.consumeRateLimit(ctx.db, { userId, action: 'research_search', ...RATE_LIMITS.research_search }))) {
-    throw new ServiceError('rate_limited', 'That’s a lot of searches in a short time. Wait a minute, then search again.');
-  }
-
+export async function retrievePassages(ctx: ServiceContext, userId: string, notebookId: string, query: string, opts: { limit: number; anyWord: boolean }) {
   const model = ctx.embedder?.model ?? null;
+  const terms = queryTerms(query);
+  const wordQuery = opts.anyWord ? terms.join(' or ') : query;
   const { coverage, words } = await asUser(ctx.db, userId, async (tx) => {
     if (!(await research.getNotebook(tx, userId, notebookId))) throw new ServiceError('not_found', NOT_FOUND);
     return {
       coverage: await research.embeddingCoverage(tx, notebookId, model),
-      words: await research.keywordSearch(tx, notebookId, query, SEARCH.perListLimit),
+      words: wordQuery ? await research.keywordSearch(tx, notebookId, wordQuery, SEARCH.perListLimit) : [],
     };
   });
 
@@ -518,9 +511,27 @@ export async function searchNotebook(ctx: ServiceContext, userId: string, notebo
     }
   }
 
-  const fused = fuseRankings({ words, meaning: meaningHits }).slice(0, SEARCH.resultLimit);
+  const fused = fuseRankings({ words, meaning: meaningHits }).slice(0, opts.limit);
   const rows = await asUser(ctx.db, userId, (tx) => research.chunksForResults(tx, fused.map((f) => f.id)));
   const byId = new Map(rows.map((r) => [r.id, r]));
+  return { coverage, note, fused: fused.filter((f) => byId.has(f.id)), byId };
+}
+
+/**
+ * Finds passages in one notebook by their words (Postgres full-text search) and, when an
+ * embedding model is configured and the notebook is indexed, by meaning; the two rankings are
+ * fused. Reads run as the learner, so row security limits them to their own sources.
+ */
+export async function searchNotebook(ctx: ServiceContext, userId: string, notebookId: string, rawQuery: string): Promise<SearchResponse> {
+  assertUuid(notebookId);
+  const parsed = querySchema.safeParse(rawQuery);
+  if (!parsed.success) throw validationError(parsed.error.issues.map((i) => ({ ...i, path: ['q'] })));
+  const query = parsed.data;
+  if (!(await ops.consumeRateLimit(ctx.db, { userId, action: 'research_search', ...RATE_LIMITS.research_search }))) {
+    throw new ServiceError('rate_limited', 'That’s a lot of searches in a short time. Wait a minute, then search again.');
+  }
+
+  const { coverage, note, fused, byId } = await retrievePassages(ctx, userId, notebookId, query, { limit: SEARCH.resultLimit, anyWord: false });
   const terms = queryTerms(query);
   const results: SearchResult[] = [];
   for (const hit of fused) {

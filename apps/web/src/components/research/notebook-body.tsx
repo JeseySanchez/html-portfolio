@@ -1,4 +1,6 @@
 import { formatBytes } from '@lumen/core/domain';
+import { buttonVariants } from '@lumen/ui';
+import { MessageSquareText } from 'lucide-react';
 import Link from 'next/link';
 import type { NotebookView, SearchResponse } from '@/lib/research-types';
 import { DeleteNotebook, EditNotebook } from './notebook-controls';
@@ -33,7 +35,12 @@ export function NotebookBody({ view, search }: { view: NotebookView; search?: No
         </Link>
         <h1 className="mt-1 text-[clamp(1.75rem,3.5vw,2.5rem)] font-semibold leading-tight tracking-[-0.02em]">{notebook.title}</h1>
         {notebook.description && <p className="mt-2 text-ink-muted">{notebook.description}</p>}
-        <div className="mt-3 flex flex-wrap gap-1">
+        <div className="mt-3 flex flex-wrap items-center gap-1">
+          {sources.length > 0 && (
+            <Link href={`/notebooks/${notebook.id}/ask`} className={buttonVariants({ variant: 'primary', size: 'sm' })}>
+              <MessageSquareText aria-hidden className="size-4" /> Ask your sources
+            </Link>
+          )}
           <EditNotebook notebook={notebook} />
           <DeleteNotebook notebook={{ id: notebook.id, title: notebook.title, sourceCount: sources.length }} />
         </div>

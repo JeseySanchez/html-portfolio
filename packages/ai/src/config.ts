@@ -19,4 +19,5 @@ export const FEATURE_ROUTES: Record<TextFeature, FeatureRoute> = {
   short_answer_grading: { model: 'claude-opus-5-5', effort: 'medium', maxTokens: 4_000 },
   flashcard_generation: { model: 'claude-opus-5-5', effort: 'low', maxTokens: 8_000 },
   tutor_signal_classifier: { model: 'claude-opus-5-5', effort: 'low', maxTokens: 2_000 },
+  research_answer: { model: 'claude-opus-5-5', effort: 'medium', maxTokens: 8_000 },
 };
