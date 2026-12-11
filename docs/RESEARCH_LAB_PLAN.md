@@ -1,6 +1,6 @@
 # Research Lab plan (Phase 3)
 
-Status: **draft for owner review** (2026-12-19). Builds on PRD §6.3, ARCHITECTURE §6.5, AI_SYSTEM §5
+Status: **approved by the owner** (2026-12-19); decisions recorded in DECISIONS.md D-033. Builds on PRD §6.3, ARCHITECTURE §6.5, AI_SYSTEM §5
 and DATABASE_SCHEMA §6. Decisions marked ⚠ need the owner's answer before the milestone that uses them.
 
 ## What the learner gets
@@ -26,7 +26,7 @@ design-gallery page, e2e with axe, feature status).
 Deferred to later phases as already planned: audio (P6), sharing notebooks (P6), OCR of scanned
 documents unless chosen below (⚠ E).
 
-## Decisions needed
+## Decisions (answered 2026-12-19: A option 1, B standard limits, D later in R6, E explain without OCR)
 
 ### ⚠ A. How questions are answered: retrieval only, or whole documents for small notebooks
 - **Option 1, retrieval for every question (recommended).** Always send the top ~12 passages (about

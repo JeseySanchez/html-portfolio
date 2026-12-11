@@ -89,7 +89,7 @@ Each milestone ends with: features verified end-to-end, tests green, responsive 
 ### Phase 3: Research Lab
 Notebooks, uploads, ingestion pipeline, hybrid retrieval, grounded chat with validated citations,
 summaries, study-material generator, source-based flashcards, Research → Course conversion.
-Milestones R1–R6 and the open decisions: [RESEARCH_LAB_PLAN.md](RESEARCH_LAB_PLAN.md) (draft, awaiting owner review).
+Milestones R1–R6 and the open decisions: [RESEARCH_LAB_PLAN.md](RESEARCH_LAB_PLAN.md) (approved; D-033).
 
 ### Phase 4: Full Learning Intelligence
 Misconception tracking, all 10 tutor modes, difficulty adaptation, FSRS parameter optimization,

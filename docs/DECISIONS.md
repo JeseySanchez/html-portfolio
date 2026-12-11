@@ -314,3 +314,15 @@ Architecture Decision Records (lightweight). Status values: **Proposed** (awaiti
   already point there, the week, due flashcards across active paths, and the active paths with
   progress. The widget show/hide/reorder of PRD §6.1 is deferred (P4, with the rest of §6.1).
 - **No backfill:** activity before this migration isn't counted.
+
+### D-033 ⚠: Research Lab scope and cost choices
+- **Status:** Accepted by the owner (2026-12-19) for Phase 3. Plan: RESEARCH_LAB_PLAN.md.
+- **Answering:** every grounded question uses retrieval (top ~12 passages, about 8k tokens), never whole
+  notebooks; whole-source reading happens only in study-material generation.
+- **Limits:** 25 MB and 500 pages per file, 50 sources per notebook, 1 GB of files per learner, plus a
+  daily ingest limit; all in config.
+- **Web pages:** not before R6, behind a hardened fetcher (no internal addresses, redirect and size
+  limits, HTML only).
+- **Scanned PDFs:** detected and explained; no OCR, so no per-page AI cost.
+- **Embeddings:** Voyage AI as approved in Q6, current general model at its default dimension, key in
+  the worker's environment only.
