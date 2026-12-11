@@ -77,13 +77,15 @@ Later types (long form, scenario, coding, oral), confidence ratings and timed ex
 
 ## 5. Flashcards & spaced repetition
 
+Built in F11 (migration `20261217000001_flashcards.sql`, D-030). MVP: a path is the deck.
+
 | Table | Key columns | Notes |
 |---|---|---|
-| `decks` MVP | `id`, `user_id`, `title`, `subject_id?`, `description` | |
-| `flashcards` MVP | `id`, `deck_id`, `user_id`, `type` (`basic`,`cloze`,`image`), `front jsonb`, `back jsonb`, `origin` (`ai`,`manual`,`source`,`import`), `lesson_id?`, `source_chunk_id?`, `concept_ids uuid[]`, `suspended bool` | |
-| `card_schedules` MVP | `card_id PK`, `user_id`, `fsrs_state` (`new`,`learning`,`review`,`relearning`), `stability`, `difficulty`, `due_at`, `last_review_at`, `reps`, `lapses`, `scheduled_days`, `elapsed_days` | Index `(user_id, due_at)`. |
-| `card_reviews` MVP | `id`, `card_id`, `user_id`, `rating smallint 1–4`, `reviewed_at`, `elapsed_days`, `scheduled_days`, `stability_before/after`, `difficulty_before/after`, `duration_ms` | Append-only; enables FSRS parameter optimization per user later. |
-| `fsrs_parameters` | `user_id PK`, `weights real[]`, `optimized_at`, `review_count` | P4: per-user optimized weights. |
+| `flashcards` | `id`, `user_id`, `lesson_id`, `path_id` (FK to the lesson), `type` (`basic`,`cloze`), `front`, `back`, `origin` (`ai`,`manual`), `generation_job_id?`, `suspended`, timestamps | Learner-writable through RLS (own rows, readable lessons, always `manual`); grants: insert text columns, update `front`, `back`, `suspended`. Cap 10 000 per learner (trigger). |
+| `flashcard_concepts` | `card_id`, `concept_id` (PK both) | Server-written; AI cards only. |
+| `card_schedules` | `card_id PK`, `user_id`, `state smallint` (0 new, 1 learning, 2 review, 3 relearning), `due_at`, `stability`, `difficulty`, `elapsed_days`, `scheduled_days`, `learning_steps`, `reps`, `lapses`, `last_review_at`, `version` | Created by trigger with each card; server-written; `version` for optimistic concurrency. Index `(user_id, due_at)`. |
+| `card_reviews` | `id`, `user_id`, `card_id`, `path_id`, `rating 1–4`, `state_before`, `due_before`, `stability_after`, `difficulty_after`, `elapsed_days`, `scheduled_days`, `duration_ms`, `reviewed_at` | Append-only, server-written; the data a future per-learner optimiser trains on. |
+| `decks`, `fsrs_parameters` | | Later: free-standing decks (Research Lab), per-user weights (P4). |
 
 ## 6. Research Lab (Phase 3)
 

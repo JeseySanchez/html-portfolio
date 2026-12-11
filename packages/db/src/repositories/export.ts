@@ -62,6 +62,20 @@ export async function collectUserData(db: Executor, userId: string) {
     db.selectFrom('notes').select(['id', 'lesson_id', 'path_id', 'body', 'quote', 'section_id', 'section_title', 'created_at', 'updated_at']).where('user_id', '=', userId).orderBy('created_at').execute(),
     db.selectFrom('bookmarks').select(['id', 'lesson_id', 'path_id', 'section_id', 'section_title', 'created_at', 'updated_at']).where('user_id', '=', userId).orderBy('created_at').execute(),
   ]);
+  const [cards, schedules, reviews] = await Promise.all([
+    db.selectFrom('flashcards').select(['id', 'lesson_id', 'path_id', 'type', 'front', 'back', 'origin', 'suspended', 'created_at', 'updated_at']).where('user_id', '=', userId).orderBy('created_at').execute(),
+    db
+      .selectFrom('card_schedules')
+      .select(['card_id', 'state', 'due_at', 'stability', 'difficulty', 'reps', 'lapses', 'last_review_at'])
+      .where('user_id', '=', userId)
+      .execute(),
+    db
+      .selectFrom('card_reviews')
+      .select(['card_id', 'rating', 'state_before', 'due_before', 'stability_after', 'difficulty_after', 'elapsed_days', 'scheduled_days', 'duration_ms', 'reviewed_at'])
+      .where('user_id', '=', userId)
+      .orderBy('reviewed_at')
+      .execute(),
+  ]);
   const [assessments, attempts, responses] = await Promise.all([
     db.selectFrom('assessments').select(['id', 'path_id', 'module_id', 'lesson_id', 'kind', 'title', 'model', 'created_at']).where('owner_id', '=', userId).orderBy('created_at').execute(),
     db.selectFrom('assessment_attempts').select(['id', 'assessment_id', 'status', 'score', 'correct_count', 'started_at', 'completed_at']).where('user_id', '=', userId).execute(),
@@ -125,6 +139,7 @@ export async function collectUserData(db: Executor, userId: string) {
     notes,
     bookmarks,
     learner_model: { concepts: conceptStates, evidence },
+    flashcards: cards.map((c) => ({ ...c, schedule: schedules.find((s) => s.card_id === c.id) ?? null, reviews: reviews.filter((r) => r.card_id === c.id) })),
     tutor_conversations: conversations.map((c) => ({ ...c, messages: messages.filter((m) => m.conversation_id === c.id) })),
   };
 }
@@ -149,6 +164,9 @@ export const EXPORTED_USER_TABLES = [
   'bookmarks',
   'mastery_evidence',
   'learner_concept_states',
+  'flashcards',
+  'card_schedules',
+  'card_reviews',
 ] as const;
 /** User-keyed tables deliberately excluded from export, with the reason. */
 export const NON_EXPORTED_USER_TABLES: Record<string, string> = {

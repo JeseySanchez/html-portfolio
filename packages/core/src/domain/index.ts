@@ -9,3 +9,4 @@ export * from './tutor';
 export * from './assessments';
 export * from './notes';
 export * from './mastery';
+export * from './flashcards';

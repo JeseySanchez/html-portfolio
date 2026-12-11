@@ -1,11 +1,12 @@
 import 'katex/dist/katex.min.css';
-import { assessmentsService, lessonsService, notesService, ServiceError } from '@lumen/core';
+import { assessmentsService, flashcardsService, lessonsService, notesService, ServiceError } from '@lumen/core';
 import { Badge, Button, Notice } from '@lumen/ui';
 import { ChevronLeft, ChevronRight, CircleCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { QuizSection } from '@/components/assessments/quiz-section';
+import { LessonFlashcards } from '@/components/flashcards/lesson-flashcards';
 import { AddNoteButton, BookmarkButton, LessonNotes } from '@/components/notes/notes-controls';
 import { CompleteLesson, ReadingSettingsDialog, RewriteLesson } from '@/components/lessons/lesson-controls';
 import { LessonLive } from '@/components/lessons/lesson-live';
@@ -21,16 +22,18 @@ async function load(lessonId: string) {
   const { user } = await requireOnboardedUser();
   try {
     const view = await lessonsService.getLesson(serviceContext(), user.id, lessonId);
-    const [quizzes, notes] = view.content
+    const ctx = serviceContext();
+    const [quizzes, notes, cards] = view.content
       ? await Promise.all([
-          assessmentsService.getScopeSummary(serviceContext(), user.id, { kind: 'lesson_quiz', lessonId }),
-          notesService.getLessonNotes(serviceContext(), user.id, lessonId),
+          assessmentsService.getScopeSummary(ctx, user.id, { kind: 'lesson_quiz', lessonId }),
+          notesService.getLessonNotes(ctx, user.id, lessonId),
+          flashcardsService.getLessonCards(ctx, user.id, lessonId),
         ])
-      : [null, null];
-    return { view, quizzes, notes, closed: null };
+      : [null, null, null];
+    return { view, quizzes, notes, cards, now: ctx.now().getTime(), closed: null };
   } catch (error) {
     if (error instanceof ServiceError && error.code === 'not_found') notFound();
-    if (error instanceof ServiceError && error.code === 'conflict') return { view: null, quizzes: null, notes: null, closed: error.message };
+    if (error instanceof ServiceError && error.code === 'conflict') return { view: null, quizzes: null, notes: null, cards: null, now: 0, closed: error.message };
     throw error;
   }
 }
@@ -48,7 +51,7 @@ const ADJUSTMENT_NOTE: Record<string, string> = {
 };
 
 export default async function LessonPage({ params }: { params: Promise<{ lessonId: string }> }) {
-  const { view, quizzes, notes, closed } = await load((await params).lessonId);
+  const { view, quizzes, notes, cards, now, closed } = await load((await params).lessonId);
   if (!view) {
     return (
       <Notice title="This lesson isn’t open yet" className="max-w-xl">
@@ -148,6 +151,7 @@ export default async function LessonPage({ params }: { params: Promise<{ lessonI
             <QuizSection scope={{ kind: 'lesson_quiz', lessonId: lesson.id }} pathId={path.id} summary={quizzes} canGenerate={canGenerate} />
           </section>
         )}
+        {content && cards && <LessonFlashcards view={cards} canGenerate={canGenerate} now={now} />}
         {content && <CompleteLesson lessonId={lesson.id} completed={completed} nextTitle={next?.title ?? null} />}
         <nav aria-label="Lessons" className="mt-8 flex flex-wrap justify-between gap-4">
           {previous ? (

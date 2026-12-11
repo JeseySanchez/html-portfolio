@@ -240,3 +240,32 @@ Architecture Decision Records (lightweight). Status values: **Proposed** (awaiti
 - **Deferred:** tutor signals, gap detection and Next Best Action (F14), misconceptions (Phase 4), and
   backfilling evidence from answers given before F9 (no production users yet).
 
+### D-030: Flashcards use FSRS-6 (ts-fsrs 5.x) behind a small wrapper; a path is the deck
+- **Status:** Accepted in F11. Implements AI_SYSTEM §6.1.
+- **Library:** `ts-fsrs` 5.4.2 (MIT, FSRS-6 with its published default weights). Version 6 needs Node 24
+  and the project runs on Node 22 (`.nvmrc`), so 5.x is pinned; moving to 6 is a wrapper-only change.
+  Only `packages/core/src/domain/srs.ts` imports it (`reviewSchedule`, `previewIntervals`,
+  `retrievability`); it is not exported from the domain index, so the browser bundle never includes it.
+- **Settings:** desired retention 0.90, learning steps 1 min and 10 min, relearning step 10 min,
+  maximum interval 10 years, fuzz on (deterministic per card and time). Not learner-adjustable yet.
+- **Decks:** MVP has no deck table; every card belongs to a lesson, and a path's cards are its deck.
+  Free-standing decks come with the Research Lab (cards from sources). Cards are basic (question and
+  answer) or cloze (one sentence with exactly one `{{hidden part}}`).
+- **Who writes what:** card text is the learner's own (RLS, like notes: insert, edit front/back,
+  suspend, delete on lessons they can read; a learner's card is always `manual`). Schedules (created
+  by a trigger with each card), the review log and concept links are server-written only. A
+  `version` column makes two simultaneous reviews of one card fail cleanly instead of double-scheduling.
+- **AI cards:** "Make cards from this lesson" is a background job (`flashcards.generate`, 8 cards,
+  up to 3 sets per lesson, rate limit `ai_flashcards`: bursts of 6, then 20 sets a day). Invalid
+  cards are dropped rather than repaired (cards are independent); the set fails if fewer than 4 remain.
+- **Limits:** 20 new cards a day across all paths (rolling 24 h; reviews of seen cards are never
+  capped), 200 cards per lesson, 10 000 per learner (trigger).
+- **Learner model:** each review of an AI card is `retrieval` evidence for its concepts (Again 0,
+  Hard 0.6, Good and Easy 1; weight 0.6, a quarter for a repeat within 24 h). Manual cards have no
+  concepts and never move mastery: the learner could write anything on them. When a concept has
+  reviewed cards, its estimate is scaled by their mean predicted recall (the F9 `retrievability` hook),
+  so mastery fades as cards are forgotten. The stored estimate updates when new evidence arrives;
+  re-estimating on a schedule is F14.
+- **Deferred:** per-learner FSRS optimisation (the review log keeps what it needs), adjustable
+  retention, image cards, import, timezone-aware daily limit, Anki-style "bury siblings".
+

@@ -13,3 +13,5 @@ export * as notesService from './notes';
 export type { LessonNotesView, NotesListView } from './notes';
 export * as learnerService from './learner';
 export type { PathUnderstanding, ConceptUnderstanding } from './learner';
+export * as flashcardsService from './flashcards';
+export type { LessonCardsView, DecksView, DeckView, ReviewSessionView, ReviewCardView, CardView } from './flashcards';

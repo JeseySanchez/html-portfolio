@@ -136,6 +136,8 @@
   .lm-lesson.lm-chat p,
   .lm-lesson.lm-chat ul,
   .lm-lesson.lm-chat ol { margin-block: 0.6em; }
+  /* Cloze cards: the hidden part (a gap on the front, the answer on the back). */
+  .lm-cloze strong { background: color-mix(in oklab, var(--lm-mark) 40%, transparent); border-radius: 2px; padding-inline: 0.2em; font-weight: 600; }
   .lm-lesson.lm-chat h2,
   .lm-lesson.lm-chat h3 { font-size: 1em; margin-top: 1em; }
 

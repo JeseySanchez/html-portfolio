@@ -433,6 +433,10 @@ export interface Database {
   mastery_evidence: MasteryEvidenceTable;
   learner_concept_states: LearnerConceptStatesTable;
   bookmarks: BookmarksTable;
+  flashcards: FlashcardsTable;
+  flashcard_concepts: FlashcardConceptsTable;
+  card_schedules: CardSchedulesTable;
+  card_reviews: CardReviewsTable;
   'auth.users': AuthUsersTable;
 }
 
@@ -487,6 +491,59 @@ export interface LearnerConceptStatesTable {
   last_evidence_at: Date;
   explain: Json;
   updated_at: Generated<Date>;
+}
+
+export interface FlashcardsTable {
+  id: Generated<string>;
+  user_id: string;
+  lesson_id: string;
+  path_id: string;
+  type: 'basic' | 'cloze';
+  front: string;
+  back: Generated<string>;
+  origin: Generated<'ai' | 'manual'>;
+  generation_job_id: string | null;
+  suspended: Generated<boolean>;
+  created_at: CreatedAt;
+  updated_at: Generated<Date>;
+}
+
+export interface FlashcardConceptsTable {
+  card_id: string;
+  concept_id: string;
+}
+
+export interface CardSchedulesTable {
+  card_id: string;
+  user_id: string;
+  state: number;
+  due_at: Date;
+  stability: number;
+  difficulty: number;
+  elapsed_days: number;
+  scheduled_days: number;
+  learning_steps: number;
+  reps: number;
+  lapses: number;
+  last_review_at: Date | null;
+  version: number;
+  updated_at: Timestamp;
+}
+
+export interface CardReviewsTable {
+  id: Generated<string>;
+  user_id: string;
+  card_id: string;
+  path_id: string;
+  rating: number;
+  state_before: number;
+  due_before: Date;
+  stability_after: number;
+  difficulty_after: number;
+  elapsed_days: number;
+  scheduled_days: number;
+  duration_ms: number | null;
+  reviewed_at: Generated<Date>;
 }
 
 export type { Json };

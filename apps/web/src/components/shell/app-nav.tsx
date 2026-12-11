@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 const ITEMS = [
   { href: '/home', label: 'Home' },
   { href: '/paths', label: 'Paths' },
+  { href: '/flashcards', label: 'Flashcards' },
   { href: '/notes', label: 'Notes' },
   { href: '/goals', label: 'Goals' },
   { href: '/subjects', label: 'Subjects' },

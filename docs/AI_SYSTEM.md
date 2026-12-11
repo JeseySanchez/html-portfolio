@@ -144,6 +144,7 @@ The plan below remains the target.
 - Default parameters at launch, desired retention 0.90 (user adjustable 0.80–0.95).
 - Per-user parameter optimization (P4) once a user has ≥ 1,000 reviews.
 - `retrievability(state, now)` is reused by the mastery model for decay.
+- **Built (F11, D-030):** `packages/core/src/domain/srs.ts` wraps ts-fsrs 5.4.2 (FSRS-6). Retention is fixed at 0.90 for now. AI cards come from the `flashcards` prompt (v1, feature `flashcard_generation`, low effort).
 
 ### 6.2 Mastery estimation (MVP version)
 For each `(user, concept)`:

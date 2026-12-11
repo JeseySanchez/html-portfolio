@@ -96,3 +96,14 @@ panel: full screen on phones, a 27rem right column on large screens with the pag
 - The path page shows counts and a proportion bar; the full list is one click away.
 - Review page: `/design/understanding`, checked with axe in light and dark.
 
+## Flashcards
+- A review shows one card in a panel with a quiet header (state and the lesson it came from), the
+  question in the reading serif, and the answer below a dashed rule once shown. Nothing else on the
+  page competes with it; the only motion is the thin progress bar.
+- Ratings are four equal buttons in a fixed order (Again, Hard, Good, Easy), each with the time until
+  the card returns. Good is the filled default; Again turns red only on hover, never by default.
+- Keyboard first: Space or Enter shows the answer, 1–4 rate; focus moves to the answer, then back to
+  "Show answer".
+- Cloze gaps and answers use the highlighter colour, so the same word marks the same place on both sides.
+- Review page: `/design/flashcards` (`?view=lesson|decks|deck|review|empty`), checked with axe.
+

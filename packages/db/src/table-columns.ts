@@ -121,6 +121,10 @@ export const TABLE_COLUMNS = {
   learner_concept_states: ['user_id', 'concept_id', 'mastery', 'confidence', 'state', 'evidence_count', 'evidence_types', 'first_evidence_at', 'last_evidence_at', 'explain', 'updated_at'],
   notes: ['id', 'user_id', 'lesson_id', 'path_id', 'body', 'quote', 'section_id', 'section_title', 'created_at', 'updated_at'],
   bookmarks: ['id', 'user_id', 'lesson_id', 'path_id', 'section_id', 'section_title', 'created_at', 'updated_at'],
+  flashcards: ['id', 'user_id', 'lesson_id', 'path_id', 'type', 'front', 'back', 'origin', 'generation_job_id', 'suspended', 'created_at', 'updated_at'],
+  flashcard_concepts: ['card_id', 'concept_id'],
+  card_schedules: ['card_id', 'user_id', 'state', 'due_at', 'stability', 'difficulty', 'elapsed_days', 'scheduled_days', 'learning_steps', 'reps', 'lapses', 'last_review_at', 'version', 'updated_at'],
+  card_reviews: ['id', 'user_id', 'card_id', 'path_id', 'rating', 'state_before', 'due_before', 'stability_after', 'difficulty_after', 'elapsed_days', 'scheduled_days', 'duration_ms', 'reviewed_at'],
   conversations: ['id', 'user_id', 'kind', 'context_type', 'lesson_id', 'path_id', 'title', 'created_at', 'updated_at'],
   messages: [
     'id',

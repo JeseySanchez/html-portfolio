@@ -128,3 +128,30 @@ export async function pathConcepts(db: Executor, pathId: string) {
     .orderBy('learning_objectives.position')
     .execute();
 }
+
+/** Memory state of the reviewed, unsuspended cards that practise these concepts (F11). */
+export async function conceptCardSchedules(db: Executor, userId: string, conceptIds: string[]) {
+  if (conceptIds.length === 0) return [];
+  return db
+    .selectFrom('flashcard_concepts')
+    .innerJoin('flashcards', 'flashcards.id', 'flashcard_concepts.card_id')
+    .innerJoin('card_schedules', 'card_schedules.card_id', 'flashcards.id')
+    .select([
+      'flashcard_concepts.concept_id',
+      'card_schedules.state',
+      'card_schedules.due_at',
+      'card_schedules.stability',
+      'card_schedules.difficulty',
+      'card_schedules.elapsed_days',
+      'card_schedules.scheduled_days',
+      'card_schedules.learning_steps',
+      'card_schedules.reps',
+      'card_schedules.lapses',
+      'card_schedules.last_review_at',
+    ])
+    .where('flashcards.user_id', '=', userId)
+    .where('flashcards.suspended', '=', false)
+    .where('card_schedules.state', '>', 0)
+    .where('flashcard_concepts.concept_id', 'in', conceptIds)
+    .execute();
+}

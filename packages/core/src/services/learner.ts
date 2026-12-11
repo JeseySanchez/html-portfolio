@@ -1,5 +1,6 @@
 import { asUser, curriculum, learner, lessons, type Executor } from '@lumen/db';
 import { CONCEPT_STATE_LABEL, estimateMastery, MASTERY, responseWeight, type ConceptState, type MasteryExplain } from '../domain';
+import { retrievability } from '../domain/srs';
 import { ServiceError, type ServiceContext } from './context';
 
 // The learner model (F9, D-029): evidence in, estimates out. Evidence is written in the same
@@ -9,13 +10,15 @@ import { ServiceError, type ServiceContext } from './context';
 export async function recomputeConcepts(tx: Executor, userId: string, conceptIds: string[], now: Date) {
   const ids = [...new Set(conceptIds)];
   if (ids.length === 0) return;
-  const [evidence, previous] = await Promise.all([learner.listEvidence(tx, userId, ids), learner.getStates(tx, userId, ids)]);
+  const [evidence, previous, cards] = await Promise.all([learner.listEvidence(tx, userId, ids), learner.getStates(tx, userId, ids), learner.conceptCardSchedules(tx, userId, ids)]);
   const before = new Map(previous.map((s) => [s.concept_id, s.state]));
   for (const conceptId of ids) {
+    // With flashcards for the concept, the estimate is scaled by how well they are remembered now.
+    const recall = cards.filter((c) => c.concept_id === conceptId).map((c) => retrievability(c, now)).filter((r): r is number => r !== null);
     const estimate = estimateMastery(
       evidence.filter((e) => e.conceptId === conceptId),
       now,
-      { previousState: before.get(conceptId) ?? null },
+      { previousState: before.get(conceptId) ?? null, retrievability: recall.length > 0 ? recall.reduce((a, b) => a + b, 0) / recall.length : null },
     );
     if (!estimate) continue;
     await learner.upsertState(tx, { userId, conceptId, ...estimate });
