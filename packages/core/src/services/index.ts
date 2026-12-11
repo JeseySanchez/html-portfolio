@@ -15,3 +15,5 @@ export * as learnerService from './learner';
 export type { PathUnderstanding, ConceptUnderstanding } from './learner';
 export * as flashcardsService from './flashcards';
 export type { LessonCardsView, DecksView, DeckView, ReviewSessionView, ReviewCardView, CardView } from './flashcards';
+export * as nextMovesService from './next-moves';
+export type { NextMovesView } from './next-moves';

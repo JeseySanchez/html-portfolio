@@ -10,3 +10,5 @@ export * from './assessments';
 export * from './notes';
 export * from './mastery';
 export * from './flashcards';
+export * from './gaps';
+export * from './next-action';

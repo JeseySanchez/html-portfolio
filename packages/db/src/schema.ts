@@ -437,6 +437,7 @@ export interface Database {
   flashcard_concepts: FlashcardConceptsTable;
   card_schedules: CardSchedulesTable;
   card_reviews: CardReviewsTable;
+  recommendations: RecommendationsTable;
   'auth.users': AuthUsersTable;
 }
 
@@ -547,3 +548,18 @@ export interface CardReviewsTable {
 }
 
 export type { Json };
+
+export interface RecommendationsTable {
+  id: Generated<string>;
+  user_id: string;
+  path_id: string;
+  batch_id: string;
+  rank: number;
+  action_kind: 'continue_lesson' | 'review_cards' | 'remediate_concept' | 'revisit_prerequisite' | 'take_module_test';
+  target_id: string;
+  score: Numeric;
+  features: Json;
+  reason: string;
+  model_version: string;
+  created_at: Generated<Date>;
+}

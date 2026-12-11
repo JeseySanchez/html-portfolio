@@ -14,3 +14,4 @@ export * as assessments from './repositories/assessments';
 export * as notes from './repositories/notes';
 export * as learner from './repositories/learner';
 export * as flashcards from './repositories/flashcards';
+export * as recommendations from './repositories/recommendations';

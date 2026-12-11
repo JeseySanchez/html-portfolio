@@ -155,3 +155,20 @@ export async function conceptCardSchedules(db: Executor, userId: string, concept
     .where('flashcard_concepts.concept_id', 'in', conceptIds)
     .execute();
 }
+
+/** Prerequisite edges into these concepts (one step back), as prerequisite → dependent. */
+export async function prerequisiteEdgesInto(db: Executor, conceptIds: string[]) {
+  if (conceptIds.length === 0) return [];
+  const rows = await db
+    .selectFrom('concept_edges')
+    .select(['from_concept_id', 'to_concept_id'])
+    .where('kind', '=', 'prerequisite')
+    .where('to_concept_id', 'in', conceptIds)
+    .execute();
+  return rows.map((r) => ({ from: r.from_concept_id, to: r.to_concept_id }));
+}
+
+export async function conceptNames(db: Executor, conceptIds: string[]) {
+  if (conceptIds.length === 0) return [];
+  return db.selectFrom('concepts').select(['id', 'name']).where('id', 'in', conceptIds).execute();
+}

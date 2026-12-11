@@ -107,3 +107,12 @@ panel: full screen on phones, a 27rem right column on large screens with the pag
 - Cloze gaps and answers use the highlighter colour, so the same word marks the same place on both sides.
 - Review page: `/design/flashcards` (`?view=lesson|decks|deck|review|empty`), checked with axe.
 
+
+## Your next move
+- One panel: a small "Your next move" label, the action as the largest line, then the reason in plain
+  words from the learner's own results, then one filled button that names where it goes ("Go to the
+  lesson", "Review cards"). Time is shown as "About N min."
+- Up to three alternatives under "Or instead" as quiet links with their reason; no buttons, so the
+  next move stays the only primary action on the page.
+- On Home the panel is titled with the path's name under the page's own "Your next move" heading.
+- Review page: `/design/next-moves` (`?view=gap|lesson|review|complete`), ranked by the real scorer, checked with axe.

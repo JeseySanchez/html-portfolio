@@ -183,6 +183,9 @@ This is deliberately simple and transparent for the MVP. P4 will evaluate Bayesi
 - **Decay gap:** a mastered concept whose predicted retrievability < 0.75.
 - **Misconception (P4):** the same wrong distractor or the same rubric failure ≥ 2 times, clustered by the classifier.
 
+**As built (F14, D-031):** computed on read from evidence re-estimated for today. A concept only read
+about doesn't block; an entry prerequisite with no evidence is assumed known (no diagnostic yet).
+
 ### 6.4 Next Best Action
 Candidate generators produce actions; a scorer ranks them; the top 1 is "Your Next Move" and the next 3 are alternatives.
 
@@ -208,6 +211,10 @@ features: goal_alignment, gap_severity, blocking_factor (does it unblock the nex
 Each action carries a reason template filled from its top features, e.g. *"Review 'for loops' first:
 you missed 3 of the last 4 loop questions, and the next lesson (while loops) builds on it."*
 Recommendations are logged with their features (`recommendations` table) so weights can be tuned offline.
+
+**As built (F14, D-031):** five kinds (no diagnostic, explore or project yet), hand-set weights
+`nba-v1`, reasons are templates over the learner's data (no AI call). Fatigue is activity volume in
+the last 24 h rather than a failure streak.
 
 ## 7. Structured outputs and validation
 - Every generator has a Zod schema → JSON Schema for `output_config.format`.

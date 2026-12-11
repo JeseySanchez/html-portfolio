@@ -1,12 +1,13 @@
-import { assessmentsService, curriculumService, learnerService, lessonsService, ServiceError } from '@lumen/core';
+import { assessmentsService, curriculumService, learnerService, lessonsService, nextMovesService, ServiceError } from '@lumen/core';
 import { levelName } from '@lumen/core/domain';
-import { Badge, Button } from '@lumen/ui';
+import { Badge } from '@lumen/ui';
 import { CircleCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { QuizSection } from '@/components/assessments/quiz-section';
 import { UnderstandingSummary } from '@/components/learner/understanding';
+import { NextMoves } from '@/components/next-moves/next-moves';
 import { AcceptPathButton, ItemControls, PathTextEditor, RemovePathButton } from '@/components/paths/draft-controls';
 import { LESSON_KIND_LABEL, plural } from '@/lib/paths';
 import { formatMinutes } from '@/lib/time';
@@ -29,7 +30,7 @@ async function load(id: string) {
         )
       : null;
   const understanding = path.status === 'active' ? await learnerService.getPathUnderstanding(serviceContext(), user.id, path.id) : null;
-  return { path, progress, tests, understanding, timeZone: profile.timezone };
+  return { path, progress, tests, understanding, userId: user.id, timeZone: profile.timezone };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
@@ -38,7 +39,9 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function PathPage({ params }: { params: Promise<{ id: string }> }) {
-  const { path, progress, tests, understanding, timeZone } = await load((await params).id);
+  const { path, progress, tests, understanding, userId, timeZone } = await load((await params).id);
+  // Not in load(): generateMetadata calls that too, and this logs what it shows.
+  const nextMoves = path.status === 'active' ? await nextMovesService.getNextMoves(serviceContext(), userId, path.id, { canGenerate: aiEnabled() }) : null;
   const canGenerate = aiEnabled();
   const draft = path.status === 'draft';
   const lessonCount = path.modules.reduce((n, m) => n + m.lessons.length, 0);
@@ -114,13 +117,13 @@ export default async function PathPage({ params }: { params: Promise<{ id: strin
           >
             <div className="h-full rounded-full bg-accent" style={{ width: `${(progress.completedCount / Math.max(1, progress.total)) * 100}%` }} />
           </div>
-          {progress.nextLessonId && (
-            <Button asChild className="mt-4">
-              <Link href={`/lessons/${progress.nextLessonId}`}>{progress.completedCount === 0 ? 'Start the first lesson' : 'Continue'}</Link>
-            </Button>
-          )}
           <p className="mt-3 text-sm text-ink-muted">Reading a lesson isn’t the same as mastering it. Quizzes show what has settled.</p>
         </section>
+      )}
+      {nextMoves && (
+        <div className="mt-4">
+          <NextMoves view={nextMoves} />
+        </div>
       )}
       {understanding && <UnderstandingSummary view={understanding} />}
 
