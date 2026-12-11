@@ -294,3 +294,23 @@ Architecture Decision Records (lightweight). Status values: **Proposed** (awaiti
   the learner followed it is not recorded yet; it can be joined from activity offline.
 - **Deferred:** diagnostic and explore/project actions, cross-path ranking on Home (F15 shows the focus
   path's moves), misconception gaps (P4), weight tuning from the log, dismissing a suggestion.
+
+### D-032: Study time is a per-day rollup written by the server; Home is a fixed layout for now
+- **Status:** Accepted in F15. Implements PRD M14.
+- **Table:** `study_days` (one row per learner and calendar day in the learner's time zone) instead of
+  the `learning_sessions` and `learning_events` tables sketched in DATABASE_SCHEMA §4: Home needs
+  minutes per day and a streak, not sessions. Server-written (asSystem) from the places activity
+  already passes through: the reading heartbeat (≤ 120 s per call, already validated), each flashcard
+  review (its timing, at most 2 minutes), each quiz or test answer (a count) plus the attempt's
+  duration when it completes (at most 30 minutes), and a lesson newly marked read. Learners read their
+  own rows; included in the export. Unmarking and re-marking a lesson counts it again (no history).
+- **Day boundaries:** the day is worked out in the app from `profiles.timezone` with `Intl` (UTC if the
+  zone is unknown), so a late-night session counts on the learner's own day.
+- **Week and streak:** the last seven days rolling, not a calendar week, against the weekly target set
+  in onboarding. A day counts as studied with a minute of reading or reviewing, or any review, answer
+  or finished lesson. The streak (shown only with gamification on, the default) runs through today, or
+  through yesterday until today's first session, so it isn't shown as broken in the morning.
+- **Home:** next move (F14) for the focus path, the lesson in progress when the next move doesn't
+  already point there, the week, due flashcards across active paths, and the active paths with
+  progress. The widget show/hide/reorder of PRD §6.1 is deferred (P4, with the rest of §6.1).
+- **No backfill:** activity before this migration isn't counted.

@@ -126,6 +126,7 @@ export const TABLE_COLUMNS = {
   card_schedules: ['card_id', 'user_id', 'state', 'due_at', 'stability', 'difficulty', 'elapsed_days', 'scheduled_days', 'learning_steps', 'reps', 'lapses', 'last_review_at', 'version', 'updated_at'],
   card_reviews: ['id', 'user_id', 'card_id', 'path_id', 'rating', 'state_before', 'due_before', 'stability_after', 'difficulty_after', 'elapsed_days', 'scheduled_days', 'duration_ms', 'reviewed_at'],
   recommendations: ['id', 'user_id', 'path_id', 'batch_id', 'rank', 'action_kind', 'target_id', 'score', 'features', 'reason', 'model_version', 'created_at'],
+  study_days: ['user_id', 'day', 'reading_seconds', 'review_seconds', 'assessment_seconds', 'reviews', 'answers', 'lessons_completed', 'updated_at'],
   conversations: ['id', 'user_id', 'kind', 'context_type', 'lesson_id', 'path_id', 'title', 'created_at', 'updated_at'],
   messages: [
     'id',

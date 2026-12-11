@@ -162,3 +162,19 @@ export async function setCompleted(db: Executor, input: { userId: string; lesson
     )
     .execute();
 }
+
+/** The lesson the learner was most recently partway through, on a path they're following. */
+export async function latestInProgress(db: Executor, userId: string) {
+  return db
+    .selectFrom('lesson_progress as p')
+    .innerJoin('lessons as l', 'l.id', 'p.lesson_id')
+    .innerJoin('learning_paths as lp', 'lp.id', 'p.path_id')
+    .select(['p.lesson_id', 'p.path_id', 'p.last_position', 'p.updated_at', 'l.title as lesson_title', 'l.est_minutes', 'lp.title as path_title'])
+    .where('p.user_id', '=', userId)
+    .where('p.status', '=', 'in_progress')
+    .where('p.last_position', '>', 0.05)
+    .where('lp.status', '=', 'active')
+    .orderBy('p.updated_at', 'desc')
+    .limit(1)
+    .executeTakeFirst();
+}

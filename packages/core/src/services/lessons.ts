@@ -17,6 +17,7 @@ import {
 import { JobError, type JobHandler } from '../jobs/runner';
 import { assertAiAllowed, assertWithinBudget, ledgerObserver } from './ai-usage';
 import { ServiceError, validationError, type ServiceContext } from './context';
+import { recordStudy } from './study';
 
 export const LESSON_JOB = 'lesson.generate';
 
@@ -239,13 +240,15 @@ export async function recordActivity(ctx: ServiceContext, userId: string, lesson
     const { tree } = await loadOwnedLesson(tx, userId, lessonId);
     await lessons.recordActivity(tx, { userId, lessonId, pathId: tree.id, addSeconds: parsed.data.seconds, position: parsed.data.position });
   });
+  if (parsed.data.seconds > 0) await asSystem(ctx.db, (tx) => recordStudy(tx, userId, ctx.now(), { readingSeconds: parsed.data.seconds }));
 }
 
 /** Marks a lesson read (or not). Completing every lesson completes the enrolment. Completion is not mastery. */
 export async function setLessonCompleted(ctx: ServiceContext, userId: string, lessonId: string, completed: boolean) {
   assertUuid(lessonId);
-  return asUser(ctx.db, userId, async (tx) => {
+  const result = await asUser(ctx.db, userId, async (tx) => {
     const { tree, ordered, index } = await loadOwnedLesson(tx, userId, lessonId);
+    const wasCompleted = (await lessons.getProgress(tx, userId, lessonId))?.status === 'completed';
     await lessons.setCompleted(tx, { userId, lessonId, pathId: tree.id, completed });
     const done = new Set((await lessons.listPathProgress(tx, userId, tree.id)).filter((p) => p.status === 'completed').map((p) => p.lesson_id));
     const allDone = ordered.every((l) => done.has(l.id));
@@ -256,8 +259,10 @@ export async function setLessonCompleted(ctx: ServiceContext, userId: string, le
       .where('path_id', '=', tree.id)
       .where('status', 'in', allDone ? ['active'] : ['completed'])
       .execute();
-    return { next: ordered[index + 1] ? { id: ordered[index + 1]!.id, title: ordered[index + 1]!.title } : null, pathCompleted: allDone };
+    return { next: ordered[index + 1] ? { id: ordered[index + 1]!.id, title: ordered[index + 1]!.title } : null, pathCompleted: allDone, newlyCompleted: completed && !wasCompleted };
   });
+  if (result.newlyCompleted) await asSystem(ctx.db, (tx) => recordStudy(tx, userId, ctx.now(), { lessonsCompleted: 1 }));
+  return { next: result.next, pathCompleted: result.pathCompleted };
 }
 
 /** Per-lesson status for a path page, plus the lesson to continue with. */

@@ -17,3 +17,5 @@ export * as flashcardsService from './flashcards';
 export type { LessonCardsView, DecksView, DeckView, ReviewSessionView, ReviewCardView, CardView } from './flashcards';
 export * as nextMovesService from './next-moves';
 export type { NextMovesView } from './next-moves';
+export * as homeService from './home';
+export type { HomeView } from './home';

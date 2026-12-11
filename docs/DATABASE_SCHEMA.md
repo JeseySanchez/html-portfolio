@@ -71,8 +71,9 @@ Later types (long form, scenario, coding, oral), confidence ratings and timed ex
 | `learner_concept_states` (F9) | `user_id`, `concept_id` (PK pair), `mastery numeric 0–1`, `confidence numeric`, `state` (`practicing`,`proficient`,`mastered`), `evidence_count`, `evidence_types smallint` (bitmask), `first_evidence_at`, `last_evidence_at`, `explain jsonb` (summary, missing, recent, needsReview) | Materialized by the pure domain function after each new evidence. `unseen`/`introduced` are derived from lesson progress, not stored. Memory fields arrive with F11. |
 | `misconceptions` | `id`, `user_id`, `concept_id`, `description`, `occurrences`, `first_seen`, `last_seen`, `resolved_at` | P4: recurring-error detection. |
 | `recommendations` (F14) | `id`, `user_id`, `path_id`, `batch_id`, `rank 0–3`, `action_kind` (`continue_lesson`,`review_cards`,`remediate_concept`,`revisit_prerequisite`,`take_module_test`), `target_id` (lesson, path, concept or module; no FK), `score`, `features jsonb`, `reason`, `model_version`, `created_at` | One row per action shown; a batch is one ranked set (rank 0 = the next move). Logged only when the set changes or after 12 h. Server-written; learners read own rows; exported (D-031). `acted_at`/`dismissed_at` not added yet. |
-| `learning_sessions` MVP | `id`, `user_id`, `started_at`, `ended_at`, `surface`, `active_seconds` | Study time and consistency. |
-| `learning_events` MVP | `id bigserial`, `user_id`, `type`, `payload jsonb`, `occurred_at` | Analytics stream; monthly partitioning later. |
+| `study_days` (F15) | `user_id`, `day date` (learner's time zone) (PK pair), `reading_seconds`, `review_seconds`, `assessment_seconds`, `reviews`, `answers`, `lessons_completed` | Per-day rollup for Home's week and streak. Server-written from reading, reviews, answers and finished lessons; learners read own rows; exported (D-032). Replaces the MVP need for the two tables below. |
+| `learning_sessions` (later) | `id`, `user_id`, `started_at`, `ended_at`, `surface`, `active_seconds` | Study time and consistency. |
+| `learning_events` (later) | `id bigserial`, `user_id`, `type`, `payload jsonb`, `occurred_at` | Analytics stream; monthly partitioning later. |
 | `learner_daily_stats` | `user_id`, `day`, `minutes`, `reviews`, `correct`, `new_concepts`, `mastered_concepts` | P4 rollups. |
 
 ## 5. Flashcards & spaced repetition

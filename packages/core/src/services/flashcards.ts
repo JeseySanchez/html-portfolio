@@ -15,12 +15,14 @@ import {
   REVIEW_BATCH,
   type CardState,
   type CardType,
+  STUDY,
 } from '../domain';
 import { previewIntervals, reviewSchedule, type ReviewRating, type StoredSchedule } from '../domain/srs';
 import { JobError, type JobHandler } from '../jobs/runner';
 import { assertAiAllowed, assertWithinBudget, modelFor } from './ai-usage';
 import { ServiceError, validationError, type ServiceContext } from './context';
 import { recomputeConcepts } from './learner';
+import { recordStudy } from './study';
 import { assertUuid, loadOwnedLesson } from './lessons';
 
 export const FLASHCARDS_JOB = 'flashcards.generate';
@@ -391,6 +393,7 @@ export async function reviewCard(ctx: ServiceContext, userId: string, raw: unkno
       reviewedAt: now,
     });
     await recordReviewEvidence(tx, { userId, cardId, reviewId: review.id, rating, repeated, pathId: card.path_id, now });
+    await recordStudy(tx, userId, now, { reviews: 1, reviewSeconds: Math.min(STUDY.maxReviewSeconds, (durationMs ?? 0) / 1000) });
 
     const again = next.dueAt.getTime() - now.getTime() <= 30 * 60_000;
     let requeue: ReviewCardView | null = null;

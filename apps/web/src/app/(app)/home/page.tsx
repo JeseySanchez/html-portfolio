@@ -1,8 +1,10 @@
-import { curriculumService, nextMovesService } from '@lumen/core';
+import { curriculumService, homeService, nextMovesService } from '@lumen/core';
 import { levelName } from '@lumen/core/domain';
 import { Button, EmptyState, Mark } from '@lumen/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { PathsList, ResumeLesson, ReviewsPanel } from '@/components/home/panels';
+import { WeekPanel } from '@/components/home/week';
 import { NextMoves } from '@/components/next-moves/next-moves';
 import { GenerationProgress } from '@/components/paths/generation-progress';
 import { toGenerationStatus } from '@/lib/paths';
@@ -25,7 +27,11 @@ export default async function HomePage() {
   const forFocus = (status: 'active' | 'draft') => paths.find((p) => p.status === status && p.goal_id === focus?.id) ?? paths.find((p) => p.status === status);
   const activePath = forFocus('active');
   const draftPath = forFocus('draft');
-  const moves = activePath ? await nextMovesService.getNextMoves(ctx, user.id, activePath.id, { canGenerate: canPlan }) : null;
+  const [moves, home] = await Promise.all([activePath ? nextMovesService.getNextMoves(ctx, user.id, activePath.id, { canGenerate: canPlan }) : null, homeService.getHome(ctx, user.id)]);
+  // The lesson in progress, unless the next move already sends the learner there.
+  const topTarget = moves?.actions[0]?.target;
+  const resume = home.resume && !(topTarget && 'lessonId' in topTarget && topTarget.lessonId === home.resume.lessonId) ? home.resume : null;
+  const now = ctx.now().getTime();
 
   return (
     <>
@@ -112,6 +118,23 @@ export default async function HomePage() {
           </EmptyState>
         )}
       </section>
+
+      {resume && (
+        <div className="mt-4">
+          <ResumeLesson resume={resume} />
+        </div>
+      )}
+
+      <div className="mt-10 grid items-start gap-4 md:grid-cols-[3fr_2fr]">
+        <WeekPanel week={home.week} streak={home.streak} />
+        <ReviewsPanel reviews={home.reviews} now={now} />
+      </div>
+
+      {home.paths.length > 0 && (
+        <div className="mt-10">
+          <PathsList paths={home.paths} />
+        </div>
+      )}
 
       <section aria-labelledby="plan" className="mt-14 grid gap-10 border-t border-line pt-10 sm:grid-cols-2">
         <div>

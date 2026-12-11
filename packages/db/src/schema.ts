@@ -438,6 +438,7 @@ export interface Database {
   card_schedules: CardSchedulesTable;
   card_reviews: CardReviewsTable;
   recommendations: RecommendationsTable;
+  study_days: StudyDaysTable;
   'auth.users': AuthUsersTable;
 }
 
@@ -562,4 +563,17 @@ export interface RecommendationsTable {
   reason: string;
   model_version: string;
   created_at: Generated<Date>;
+}
+
+export interface StudyDaysTable {
+  user_id: string;
+  /** YYYY-MM-DD in the learner's time zone. */
+  day: ColumnType<string, string, string>;
+  reading_seconds: Generated<number>;
+  review_seconds: Generated<number>;
+  assessment_seconds: Generated<number>;
+  reviews: Generated<number>;
+  answers: Generated<number>;
+  lessons_completed: Generated<number>;
+  updated_at: Generated<Date>;
 }

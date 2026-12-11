@@ -83,7 +83,7 @@ Each milestone ends with: features verified end-to-end, tests green, responsive 
 | F9 | Evidence log, mastery estimation, state machine, explanations (built; D-029) |
 | F11 | Flashcards (AI + manual, Q/A + cloze), decks, FSRS review session (built; D-030) |
 | F14 | Gap detection + Next Best Action with reasons (built; D-031) |
-| F15 | Learning Home: Next Move, continue, due reviews, active paths, weekly time, streak (optional) |
+| F15 | Learning Home: Next Move, continue, due reviews, active paths, weekly time, streak (optional) (built; D-032) |
 | — | **MVP hardening:** accessibility audit, responsive pass, error/empty/loading states, quota UX, security review |
 
 ### Phase 3: Research Lab

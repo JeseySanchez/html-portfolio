@@ -116,3 +116,13 @@ panel: full screen on phones, a 27rem right column on large screens with the pag
   next move stays the only primary action on the page.
 - On Home the panel is titled with the path's name under the page's own "Your next move" heading.
 - Review page: `/design/next-moves` (`?view=gap|lesson|review|complete`), ranked by the real scorer, checked with axe.
+
+## Learning Home
+- Order: the next move, the lesson in progress (only when the next move points elsewhere), then the
+  week and flashcards side by side (stacked on phones), then the paths. One filled button per panel at most.
+- The week: one number large (minutes), the target beside it in muted text, a meter whose track is the
+  accent's soft step, then minutes per day as columns in the accent (one series: no legend; at most
+  24px wide, 4px rounded tops, square at the baseline; the value appears on hover and in a table for
+  screen readers). Today is labelled "Today". With nothing yet, a sentence replaces the columns.
+- Streaks are quiet facts, never alarms: "4 days, study today to keep it", hidden when gamification is off.
+- Review page: `/design/home` (`?view=new` for a first visit), checked with axe in light and dark.

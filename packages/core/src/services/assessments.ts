@@ -17,12 +17,14 @@ import {
   type ObjectiveAnswer,
   type QuestionPrompt,
   type QuestionType,
+  STUDY,
 } from '../domain';
 
 export type { AssessmentScope };
 import { JobError, type JobHandler } from '../jobs/runner';
 import { assertAiAllowed, assertWithinBudget, modelFor } from './ai-usage';
 import { recordResponseEvidence } from './learner';
+import { recordStudy } from './study';
 import { ServiceError, validationError, type ServiceContext } from './context';
 
 export const ASSESSMENT_JOB = 'assessment.generate';
@@ -427,6 +429,11 @@ export async function answerQuestion(ctx: ServiceContext, userId: string, raw: R
       const s = summarizeAttempt({ questions, responses: responses.map((r) => ({ question_id: r.question_id, score: Number(r.score), is_correct: r.is_correct })) });
       await assessments.completeAttempt(tx, attemptId, { score: s.score, correctCount: s.correctCount });
     }
+    const now = ctx.now();
+    await recordStudy(tx, userId, now, {
+      answers: 1,
+      assessmentSeconds: complete ? Math.min(STUDY.maxAttemptSeconds, Math.max(0, (now.getTime() - attempt.started_at.getTime()) / 1000)) : 0,
+    });
     return { isCorrect: graded.isCorrect, score: graded.score, complete };
   });
 }

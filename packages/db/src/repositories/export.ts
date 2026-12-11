@@ -83,6 +83,12 @@ export async function collectUserData(db: Executor, userId: string) {
     .orderBy('created_at')
     .orderBy('rank')
     .execute();
+  const studyDays = await db
+    .selectFrom('study_days')
+    .select(['day', 'reading_seconds', 'review_seconds', 'assessment_seconds', 'reviews', 'answers', 'lessons_completed'])
+    .where('user_id', '=', userId)
+    .orderBy('day')
+    .execute();
   const [assessments, attempts, responses] = await Promise.all([
     db.selectFrom('assessments').select(['id', 'path_id', 'module_id', 'lesson_id', 'kind', 'title', 'model', 'created_at']).where('owner_id', '=', userId).orderBy('created_at').execute(),
     db.selectFrom('assessment_attempts').select(['id', 'assessment_id', 'status', 'score', 'correct_count', 'started_at', 'completed_at']).where('user_id', '=', userId).execute(),
@@ -145,6 +151,7 @@ export async function collectUserData(db: Executor, userId: string) {
     })),
     notes,
     bookmarks,
+    study_days: studyDays,
     learner_model: { concepts: conceptStates, evidence, recommendations },
     flashcards: cards.map((c) => ({ ...c, schedule: schedules.find((s) => s.card_id === c.id) ?? null, reviews: reviews.filter((r) => r.card_id === c.id) })),
     tutor_conversations: conversations.map((c) => ({ ...c, messages: messages.filter((m) => m.conversation_id === c.id) })),
@@ -175,6 +182,7 @@ export const EXPORTED_USER_TABLES = [
   'card_schedules',
   'card_reviews',
   'recommendations',
+  'study_days',
 ] as const;
 /** User-keyed tables deliberately excluded from export, with the reason. */
 export const NON_EXPORTED_USER_TABLES: Record<string, string> = {
