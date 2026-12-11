@@ -14,11 +14,13 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function ReviewPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { user } = await requireOnboardedUser();
-  const pathId = one((await searchParams).path);
+  const query = await searchParams;
+  const pathId = one(query.path);
+  const notebookId = pathId ? undefined : one(query.notebook);
   const ctx = serviceContext();
   let session;
   try {
-    session = await flashcardsService.getReviewSession(ctx, user.id, { pathId });
+    session = await flashcardsService.getReviewSession(ctx, user.id, { pathId, notebookId });
   } catch (error) {
     if (error instanceof ServiceError && error.code === 'not_found') notFound();
     throw error;
@@ -26,11 +28,14 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   const now = ctx.now().getTime();
   return (
     <>
-      <Link href={pathId ? `/flashcards/${pathId}` : '/flashcards'} className="inline-flex items-center gap-1 text-sm text-ink-muted underline-offset-4 hover:text-ink hover:underline">
+      <Link
+        href={session.path ? `/flashcards/${session.path.id}` : session.notebook ? `/notebooks/${session.notebook.id}/practice` : '/flashcards'}
+        className="inline-flex items-center gap-1 text-sm text-ink-muted underline-offset-4 hover:text-ink hover:underline"
+      >
         <ChevronLeft aria-hidden className="size-4" />
-        {session.path ? session.path.title : 'Flashcards'}
+        {session.path ? session.path.title : session.notebook ? session.notebook.title : 'Flashcards'}
       </Link>
-      <h1 className="sr-only">Review flashcards{session.path ? `: ${session.path.title}` : ''}</h1>
+      <h1 className="sr-only">Review flashcards{session.path ? `: ${session.path.title}` : session.notebook ? `: ${session.notebook.title}` : ''}</h1>
       <div className="mt-4">
         {/* A fresh batch (after "Keep going") remounts the session. */}
         <ReviewSession key={now} session={session} now={now} />

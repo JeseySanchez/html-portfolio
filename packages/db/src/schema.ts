@@ -303,12 +303,27 @@ export interface MessagesTable {
   created_at: CreatedAt;
 }
 
-export type AssessmentKind = 'lesson_quiz' | 'module_test';
+/** The source passage a notebook card or question was written from (R4b, D-038). */
+export interface PassageColumns {
+  source_id: string | null;
+  chunk_id: string | null;
+  source_title: string | null;
+  page_start: number | null;
+  page_end: number | null;
+  char_start: number | null;
+  char_end: number | null;
+  quote: string | null;
+}
+
+export type AssessmentKind = 'lesson_quiz' | 'module_test' | 'source_quiz';
 export interface AssessmentsTable {
   id: Generated<string>;
   owner_id: string;
-  path_id: string;
-  module_id: string;
+  /** Course quizzes: their path and module. Null on a source quiz. */
+  path_id: string | null;
+  module_id: string | null;
+  /** Source quizzes (R4b): the notebook. */
+  notebook_id: string | null;
   lesson_id: string | null;
   kind: AssessmentKind;
   title: string;
@@ -322,7 +337,7 @@ export interface AssessmentsTable {
 }
 
 export type QuestionType = 'mcq' | 'true_false' | 'fill_blank' | 'short_answer';
-export interface QuestionsTable {
+export interface QuestionsTable extends PassageColumns {
   id: Generated<string>;
   assessment_id: string;
   position: number;
@@ -503,11 +518,14 @@ export interface LearnerConceptStatesTable {
   updated_at: Generated<Date>;
 }
 
-export interface FlashcardsTable {
+export interface FlashcardsTable extends PassageColumns {
   id: Generated<string>;
   user_id: string;
-  lesson_id: string;
-  path_id: string;
+  /** A lesson card: its lesson and path. Null on a notebook card. */
+  lesson_id: string | null;
+  path_id: string | null;
+  /** A notebook card (R4b): the notebook its sources belong to. */
+  notebook_id: string | null;
   type: 'basic' | 'cloze';
   front: string;
   back: Generated<string>;
@@ -544,7 +562,8 @@ export interface CardReviewsTable {
   id: Generated<string>;
   user_id: string;
   card_id: string;
-  path_id: string;
+  /** Null for a notebook card. */
+  path_id: string | null;
   rating: number;
   state_before: number;
   due_before: Date;

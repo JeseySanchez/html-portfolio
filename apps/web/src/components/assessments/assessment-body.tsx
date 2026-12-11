@@ -3,6 +3,7 @@ import { Check, X } from 'lucide-react';
 import Link from 'next/link';
 import type { AssessmentView } from '@/lib/assessment-types';
 import { InlineMarkdown, StemMarkdown } from '@/lib/markdown/inline-markdown';
+import { PassageNote } from '@/components/research/passage-note';
 import { AnswerForm, CreateAssessment, FocusHere, StartAttempt } from './assessment-controls';
 
 const TYPE_LABEL = { mcq: 'Multiple choice', true_false: 'True or false', fill_blank: 'Fill in the blank', short_answer: 'Short answer' } as const;
@@ -101,47 +102,65 @@ function AnsweredQuestion({ q, answer }: { q: Question; answer: Answer }) {
           </>
         )}
       </div>
+      {answer.passage && <PassageNote passage={answer.passage} />}
     </div>
   );
 }
 
 /** The quiz or test itself: start, the questions answered so far, the current one, and the result. */
 export function AssessmentBody({ view, canGenerate }: { view: AssessmentView; canGenerate: boolean }) {
-  const { assessment, path, module, lesson, questions, attempt, answers, summary, history } = view;
+  const { assessment, path, module, lesson, notebook, questions, attempt, answers, summary, history } = view;
   const answeredCount = Object.keys(answers).length;
   const inProgress = attempt?.status === 'in_progress';
   const current = inProgress ? questions.find((q) => !answers[q.id]) : undefined;
   const lastAnswered = inProgress ? [...questions].reverse().find((q) => answers[q.id]) : undefined;
-  const scope = lesson ? { kind: 'lesson_quiz' as const, lessonId: lesson.id } : { kind: 'module_test' as const, moduleId: module.id };
+  const scope = lesson ? { kind: 'lesson_quiz' as const, lessonId: lesson.id } : module ? { kind: 'module_test' as const, moduleId: module.id } : null;
+  const practiceHref = notebook ? `/notebooks/${notebook.id}/practice` : null;
   const visible = inProgress ? questions.filter((q) => answers[q.id] || q.id === current?.id) : attempt ? questions : [];
   const weak = summary?.byConcept.filter((c) => c.share < 0.7) ?? [];
 
   return (
     <>
       <nav aria-label="Breadcrumb" className="text-sm text-ink-muted">
-        <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-          <li>
-            <Link href={`/paths/${path.id}`} className="underline-offset-4 hover:text-ink hover:underline">
-              {path.title}
-            </Link>
-          </li>
-          <li aria-hidden>/</li>
-          <li>{module.title}</li>
-          {lesson && (
-            <>
-              <li aria-hidden>/</li>
-              <li>
-                <Link href={`/lessons/${lesson.id}`} className="underline-offset-4 hover:text-ink hover:underline">
-                  {lesson.title}
-                </Link>
-              </li>
-            </>
-          )}
-        </ol>
+        {notebook && practiceHref ? (
+          <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <li>
+              <Link href={`/notebooks/${notebook.id}`} className="underline-offset-4 hover:text-ink hover:underline">
+                {notebook.title}
+              </Link>
+            </li>
+            <li aria-hidden>/</li>
+            <li>
+              <Link href={practiceHref} className="underline-offset-4 hover:text-ink hover:underline">
+                Cards and quizzes
+              </Link>
+            </li>
+          </ol>
+        ) : path && module ? (
+          <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <li>
+              <Link href={`/paths/${path.id}`} className="underline-offset-4 hover:text-ink hover:underline">
+                {path.title}
+              </Link>
+            </li>
+            <li aria-hidden>/</li>
+            <li>{module.title}</li>
+            {lesson && (
+              <>
+                <li aria-hidden>/</li>
+                <li>
+                  <Link href={`/lessons/${lesson.id}`} className="underline-offset-4 hover:text-ink hover:underline">
+                    {lesson.title}
+                  </Link>
+                </li>
+              </>
+            )}
+          </ol>
+        ) : null}
       </nav>
 
       <header className="mt-5 max-w-[68ch]">
-        <Badge>{assessment.kind === 'lesson_quiz' ? 'Lesson quiz' : 'Module test'}</Badge>
+        <Badge>{assessment.kind === 'lesson_quiz' ? 'Lesson quiz' : assessment.kind === 'source_quiz' ? 'Quiz from your sources' : 'Module test'}</Badge>
         <h1 className="mt-3 text-[clamp(1.75rem,3.5vw,2.5rem)] font-semibold leading-[1.15] tracking-[-0.02em]">{assessment.title}</h1>
         <p className="mt-3 text-sm text-ink-muted">
           {assessment.questionCount} questions. You see whether you’re right, and why, after each one. Written with AI; it can contain mistakes.
@@ -150,7 +169,7 @@ export function AssessmentBody({ view, canGenerate }: { view: AssessmentView; ca
 
       {!attempt && (
         <section className="mt-8 max-w-[68ch] space-y-4">
-          <p>Answer from what you remember, without looking back at the lesson: recalling is what makes it stick.</p>
+          <p>Answer from what you remember, without looking back at {notebook ? 'your sources' : 'the lesson'}: recalling is what makes it stick.</p>
           <StartAttempt assessmentId={assessment.id} label="Start" />
         </section>
       )}
@@ -189,7 +208,12 @@ export function AssessmentBody({ view, canGenerate }: { view: AssessmentView; ca
             )}
             <div className="mt-5 flex flex-wrap items-start gap-3">
               <StartAttempt assessmentId={assessment.id} label="Retake" variant="secondary" />
-              {view.canCreateMore && canGenerate && <CreateAssessment scope={scope} pathId={path.id} label="New questions" variant="ghost" />}
+              {view.canCreateMore && canGenerate && scope && path && <CreateAssessment scope={scope} pathId={path.id} label="New questions" variant="ghost" />}
+              {view.canCreateMore && practiceHref && (
+                <Button asChild variant="ghost">
+                  <Link href={`${practiceHref}#make`}>Make a new quiz</Link>
+                </Button>
+              )}
             </div>
             {history.length > 1 && (
               <p className="mt-4 text-sm text-ink-muted">
@@ -250,7 +274,11 @@ export function AssessmentBody({ view, canGenerate }: { view: AssessmentView; ca
 
       <footer className="mt-14 border-t border-line pt-6">
         <Button asChild variant="ghost">
-          <Link href={lesson ? `/lessons/${lesson.id}` : `/paths/${path.id}`}>{lesson ? 'Back to the lesson' : 'Back to the path'}</Link>
+          {practiceHref ? (
+            <Link href={practiceHref}>Back to cards and quizzes</Link>
+          ) : (
+            <Link href={lesson ? `/lessons/${lesson.id}` : `/paths/${path?.id}`}>{lesson ? 'Back to the lesson' : 'Back to the path'}</Link>
+          )}
         </Button>
       </footer>
     </>

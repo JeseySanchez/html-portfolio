@@ -2,9 +2,9 @@ import { z } from 'zod';
 
 export const QUESTION_TYPES = ['mcq', 'true_false', 'fill_blank', 'short_answer'] as const;
 export type QuestionType = (typeof QUESTION_TYPES)[number];
-export type AssessmentKind = 'lesson_quiz' | 'module_test';
+export type AssessmentKind = 'lesson_quiz' | 'module_test' | 'source_quiz';
 
-export const QUESTION_COUNT: Record<AssessmentKind, number> = { lesson_quiz: 5, module_test: 10 };
+export const QUESTION_COUNT: Record<AssessmentKind, number> = { lesson_quiz: 5, module_test: 10, source_quiz: 10 };
 /** Question sets kept per lesson or module; "New questions" is refused after this. */
 export const MAX_ASSESSMENT_SETS = 5;
 /** Score at or above which an attempt counts as passed (shown to the learner; not mastery). */
@@ -48,6 +48,8 @@ export interface NormalizedQuestion {
   explanation: string;
   difficulty: number;
   conceptKeys: string[];
+  /** Position of the question in the generated draft (0-based), to match it with its source passage. */
+  index: number;
 }
 
 const BLANK = /_{3,}/g;
@@ -84,7 +86,7 @@ export function normalizeAssessment(
     if (known.size > 0 && q.concept_keys.length === 0) problems.push(`Question ${n}: tag it with at least one concept key.`);
     const conceptKeys = [...new Set(q.concept_keys.filter((k) => known.has(k)))].slice(0, 3);
     const difficulty = Math.min(3, Math.max(1, Math.round(q.difficulty || 2)));
-    const base = { type: q.type, explanation, difficulty, conceptKeys };
+    const base = { type: q.type, explanation, difficulty, conceptKeys, index: i };
 
     switch (q.type) {
       case 'mcq': {

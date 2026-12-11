@@ -34,7 +34,17 @@ test.describe('assessment', () => {
     await expect(page.getByRole('list', { name: 'Questions' })).toHaveCount(0);
   });
 
-  for (const state of ['progress', 'done'] as const) {
+  test('a quiz from sources links each answer to its passage', async ({ page }) => {
+    await page.goto('/design/assessment?state=source');
+    await expect(page.getByText('Quiz from your sources')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Statistics reading' }).first()).toHaveAttribute('href', /\/notebooks\/[^/]+$/);
+    await expect(page.getByRole('link', { name: 'Open at this passage' })).toHaveCount(4);
+    await expect(page.getByRole('link', { name: 'Open at this passage' }).first()).toHaveAttribute('href', /\?at=1200&len=/);
+    await expect(page.getByText('This source was removed from the notebook.')).toHaveCount(1);
+    await expect(page.getByRole('link', { name: 'Back to cards and quizzes' })).toBeVisible();
+  });
+
+  for (const state of ['progress', 'done', 'source'] as const) {
     for (const scheme of ['light', 'dark'] as const) {
       test(`has no axe violations (${state}, ${scheme})`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });

@@ -1,5 +1,5 @@
 import { AiError, assessmentPrompt, assessmentRepairTurn, gradingPrompt, trimLessonForContext } from '@lumen/ai';
-import { assessments, asSystem, asUser, curriculum, jobs, lessons, type Executor } from '@lumen/db';
+import { assessments, asSystem, asUser, curriculum, jobs, lessons, research, type Executor } from '@lumen/db';
 import { z } from 'zod';
 import {
   answerSchemas,
@@ -7,6 +7,8 @@ import {
   MAX_ASSESSMENT_SETS,
   normalizeAssessment,
   orderLessons,
+  passageView,
+  PRACTICE,
   QUESTION_COUNT,
   rubricScore,
   SHORT_ANSWER_CORRECT,
@@ -270,18 +272,24 @@ export async function getAssessment(ctx: ServiceContext, userId: string, assessm
   const base = await asUser(ctx.db, userId, async (tx) => {
     const a = await assessments.getAssessment(tx, assessmentId);
     if (!a || a.owner_id !== userId) throw new ServiceError('not_found', NOT_FOUND);
-    const tree = await curriculum.getPathTree(tx, a.path_id);
-    if (!tree) throw new ServiceError('not_found', NOT_FOUND);
-    const module = tree.modules.find((m) => m.id === a.module_id)!;
-    const lesson = a.lesson_id ? module.lessons.find((l) => l.id === a.lesson_id) : undefined;
-    const [questions, attempts, siblings] = await Promise.all([
-      assessments.listQuestions(tx, a.id),
-      assessments.listAttempts(tx, userId, [a.id]),
-      assessments.listFor(tx, userId, a.lesson_id ? { lessonId: a.lesson_id } : { moduleId: a.module_id, kind: 'module_test' }),
-    ]);
+    // A course quiz sits in a module of a path; a source quiz (R4b) in a notebook.
+    let course: { tree: { id: string; title: string }; module: { id: string; title: string }; lesson: { id: string; title: string } | undefined } | null = null;
+    let notebook: { id: string; title: string } | null = null;
+    if (a.notebook_id) {
+      const n = await research.getNotebook(tx, userId, a.notebook_id);
+      if (!n) throw new ServiceError('not_found', NOT_FOUND);
+      notebook = { id: n.id, title: n.title };
+    } else {
+      const tree = a.path_id ? await curriculum.getPathTree(tx, a.path_id) : undefined;
+      const module = tree?.modules.find((m) => m.id === a.module_id);
+      if (!tree || !module) throw new ServiceError('not_found', NOT_FOUND);
+      course = { tree, module, lesson: a.lesson_id ? module.lessons.find((l) => l.id === a.lesson_id) : undefined };
+    }
+    const scope = a.notebook_id ? { notebookId: a.notebook_id } : a.lesson_id ? { lessonId: a.lesson_id } : { moduleId: a.module_id!, kind: 'module_test' as const };
+    const [questions, attempts, siblings] = await Promise.all([assessments.listQuestions(tx, a.id), assessments.listAttempts(tx, userId, [a.id]), assessments.listFor(tx, userId, scope)]);
     const attempt = attempts.find((t) => t.status === 'in_progress') ?? attempts.find((t) => t.status === 'completed') ?? null;
     const responses = attempt ? await assessments.listResponses(tx, attempt.id) : [];
-    return { a, tree, module, lesson, questions, attempts, attempt, responses, setCount: siblings.length };
+    return { a, course, notebook, questions, attempts, attempt, responses, setCount: siblings.length };
   });
   const keys = base.responses.length > 0 ? await asSystem(ctx.db, (tx) => assessments.getAnswerKeys(tx, assessmentId)) : [];
   const keyById = new Map(keys.map((k) => [k.id, k]));
@@ -299,6 +307,7 @@ export async function getAssessment(ctx: ServiceContext, userId: string, assessm
           rubric: (r.rubric_results as { criterion: string; met: boolean; note: string }[] | null) ?? null,
           correct: reveal(k.answer_key as AnswerKey),
           explanation: k.explanation,
+          passage: passageView(k),
         },
       ];
     }),
@@ -313,15 +322,16 @@ export async function getAssessment(ctx: ServiceContext, userId: string, assessm
       : null;
   return {
     assessment: { id: base.a.id, kind: base.a.kind, title: base.a.title, questionCount: base.a.question_count, createdAt: base.a.created_at },
-    path: { id: base.tree.id, title: base.tree.title },
-    module: { id: base.module.id, title: base.module.title },
-    lesson: base.lesson ? { id: base.lesson.id, title: base.lesson.title } : null,
+    path: base.course ? { id: base.course.tree.id, title: base.course.tree.title } : null,
+    module: base.course ? { id: base.course.module.id, title: base.course.module.title } : null,
+    lesson: base.course?.lesson ? { id: base.course.lesson.id, title: base.course.lesson.title } : null,
+    notebook: base.notebook,
     questions,
     attempt: base.attempt ? { id: base.attempt.id, status: base.attempt.status, score: base.attempt.score === null ? null : Number(base.attempt.score), startedAt: base.attempt.started_at } : null,
     answers,
     summary,
     history: base.attempts.filter((t) => t.status === 'completed').map((t) => ({ id: t.id, score: Number(t.score ?? 0), completedAt: t.completed_at! })),
-    canCreateMore: base.setCount < MAX_ASSESSMENT_SETS,
+    canCreateMore: base.setCount < (base.notebook ? PRACTICE.maxQuizzes : MAX_ASSESSMENT_SETS),
     aiGrading: ctx.createTextModel !== null,
   };
 }
@@ -412,14 +422,15 @@ export async function answerQuestion(ctx: ServiceContext, userId: string, raw: R
     });
     if (!saved) throw new ServiceError('conflict', 'You have already answered this question.');
     const owner = await assessments.getAssessment(tx, attempt.assessment_id);
-    await recordResponseEvidence(tx, {
+    // Source quizzes practise no course concepts, so they never move the learner model.
+    if (owner?.path_id) await recordResponseEvidence(tx, {
       userId,
       responseId: saved.id,
       questionId,
       score: graded.score,
       grader: graded.grader,
       difficulty: question.difficulty,
-      pathId: owner!.path_id,
+      pathId: owner.path_id,
       occurredAt: saved.created_at,
       now: ctx.now(),
     });

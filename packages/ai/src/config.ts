@@ -21,4 +21,6 @@ export const FEATURE_ROUTES: Record<TextFeature, FeatureRoute> = {
   tutor_signal_classifier: { model: 'claude-opus-5-5', effort: 'low', maxTokens: 2_000 },
   research_answer: { model: 'claude-opus-5-5', effort: 'medium', maxTokens: 8_000 },
   study_material: { model: 'claude-opus-5-5', effort: 'medium', maxTokens: 16_000 },
+  source_flashcards: { model: 'claude-opus-5-5', effort: 'medium', maxTokens: 12_000 },
+  source_quiz: { model: 'claude-opus-5-5', effort: 'medium', maxTokens: 16_000 },
 };

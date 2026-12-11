@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { reviewCardAction, type ReviewResult } from '@/actions/flashcards';
 import type { ReviewCardView, ReviewSessionView } from '@/lib/flashcard-types';
 import { formatDueIn } from '@/lib/time';
+import { PassageNote } from '@/components/research/passage-note';
 import { CardText, ClozeExtra } from './card-face';
 
 type Rating = 1 | 2 | 3 | 4;
@@ -62,7 +63,7 @@ export function ReviewSession({ session, now, preview = false }: { session: Revi
     if (result.ok) {
       setDone((d) => ({ reviewed: d.reviewed + 1, again: d.again + (rating === 1 ? 1 : 0) }));
       const requeue = result.requeue;
-      if (requeue) setLearning((l) => [...l.filter((c) => c.id !== requeue.id), { ...requeue, lessonTitle: current.lessonTitle, returnsAt: new Date(result.dueAt).getTime() }]);
+      if (requeue) setLearning((l) => [...l.filter((c) => c.id !== requeue.id), { ...requeue, lessonTitle: current.lessonTitle, notebookTitle: current.notebookTitle, returnsAt: new Date(result.dueAt).getTime() }]);
     }
     setRevealed(false);
     setShownAt(Date.now());
@@ -156,6 +157,13 @@ export function ReviewSession({ session, now, preview = false }: { session: Revi
                   {current.lessonTitle}
                 </Link>
               </>
+            ) : current.notebookTitle ? (
+              <>
+                {' from '}
+                <Link href={`/notebooks/${current.notebookId}/practice`} className="underline-offset-4 hover:text-ink hover:underline">
+                  {current.notebookTitle}
+                </Link>
+              </>
             ) : null}
           </span>
           {fromLearning && <span>Back for another try</span>}
@@ -174,6 +182,7 @@ export function ReviewSession({ session, now, preview = false }: { session: Revi
               </p>
               <CardText type={current.type} front={current.front} back={current.back} side="back" className="text-lg sm:text-xl" />
               {current.type === 'cloze' && <ClozeExtra back={current.back} />}
+              {current.passage && <PassageNote passage={current.passage} className="mt-6 rounded-panel bg-sunken px-4 py-3 text-sm" />}
             </div>
           )}
         </div>

@@ -46,6 +46,18 @@ test.describe('flashcard review', () => {
     expect(results.violations).toEqual([]);
   });
 
+  test('a card from a notebook shows its passage after the answer', async ({ page }) => {
+    await page.goto('/design/flashcards?view=review-source');
+    await expect(page.getByRole('link', { name: /Statistics reading/ })).toHaveAttribute('href', /\/notebooks\/[^/]+\/practice$/);
+    await expect(page.getByRole('link', { name: 'Open at this passage' })).toHaveCount(0);
+    await page.getByRole('button', { name: /Show answer/ }).click();
+    const open = page.getByRole('link', { name: 'Open at this passage' });
+    await expect(open).toHaveAttribute('href', /\/sources\/[^?]+\?at=3105&len=67/);
+    await expect(page.getByText('For skewed data such as incomes or house prices, report the median.')).toBeVisible();
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+  });
+
   test('says when nothing is due', async ({ page }) => {
     await page.goto('/design/flashcards?view=empty');
     await expect(page.getByRole('heading', { name: 'No flashcards yet' })).toBeVisible();
@@ -94,7 +106,7 @@ test.describe('flashcard cards', () => {
 
   test('deck overview has no accessibility violations', async ({ page }) => {
     await page.goto('/design/flashcards?view=decks');
-    await expect(page.getByText('20 cards to review')).toBeVisible();
+    await expect(page.getByText('29 cards to review')).toBeVisible();
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
   });

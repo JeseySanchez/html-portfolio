@@ -54,7 +54,7 @@ export function QuizSection({
         </ul>
       )}
 
-      {writing && job && <GenerationProgress jobId={job.id} initial={toGenerationStatus(job)} onSuccess="refresh" compact />}
+      {writing && job && <GenerationProgress jobId={job.id} initial={toGenerationStatus(job)} onSuccess="refresh" label="Quiz progress" compact />}
       {job?.status === 'failed' && <Notice tone="error">{job.error_message ?? `The ${noun} couldn’t be written.`}</Notice>}
 
       {!writing && canGenerate && summary.hasMaterial && summary.canCreateMore && (

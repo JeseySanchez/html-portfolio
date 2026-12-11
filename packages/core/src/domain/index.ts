@@ -16,3 +16,4 @@ export * from './study';
 export * from './research';
 export * from './research-answers';
 export * from './study-materials';
+export * from './source-practice';

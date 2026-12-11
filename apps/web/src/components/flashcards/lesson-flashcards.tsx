@@ -28,7 +28,7 @@ export function LessonFlashcards({ view, canGenerate, now }: { view: LessonCards
 
       <div className="space-y-4">
         <LessonCardList cards={cards} now={now} />
-        {writing && job && <GenerationProgress jobId={job.id} initial={toGenerationStatus(job)} onSuccess="refresh" compact />}
+        {writing && job && <GenerationProgress jobId={job.id} initial={toGenerationStatus(job)} onSuccess="refresh" label="Flashcards progress" compact />}
         {job?.status === 'failed' && <Notice tone="error">{job.error_message ?? 'The cards couldn’t be written.'}</Notice>}
 
         <div className="flex flex-wrap items-start gap-2">

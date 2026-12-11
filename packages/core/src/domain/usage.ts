@@ -2,7 +2,7 @@
  * Usage protection policy (PRD M15). Numbers are conservative defaults pending pricing (Q8).
  * Rate limits stop bursts; the monthly budget caps a single user's AI cost.
  */
-export type RateLimitedAction = 'ai_goal_refinement' | 'ai_curriculum' | 'ai_lesson' | 'ai_generation' | 'ai_tutor' | 'ai_assessment' | 'ai_grading' | 'ai_flashcards' | 'source_ingest' | 'research_search' | 'research_answer' | 'study_material' | 'data_export';
+export type RateLimitedAction = 'ai_goal_refinement' | 'ai_curriculum' | 'ai_lesson' | 'ai_generation' | 'ai_tutor' | 'ai_assessment' | 'ai_grading' | 'ai_flashcards' | 'source_ingest' | 'research_search' | 'research_answer' | 'study_material' | 'source_practice' | 'data_export';
 
 export const RATE_LIMITS: Record<RateLimitedAction, { capacity: number; refillPerSecond: number }> = {
   ai_goal_refinement: { capacity: 10, refillPerSecond: 10 / 3600 }, // 10 per hour
@@ -17,6 +17,7 @@ export const RATE_LIMITS: Record<RateLimitedAction, { capacity: number; refillPe
   research_search: { capacity: 30, refillPerSecond: 600 / 3600 }, // bursts of 30, then 10 searches a minute
   research_answer: { capacity: 20, refillPerSecond: 60 / 3600 }, // bursts of 20, then 60 questions an hour
   study_material: { capacity: 6, refillPerSecond: 20 / 86400 }, // bursts of 6, then 20 a day (each reads whole sources)
+  source_practice: { capacity: 6, refillPerSecond: 20 / 86400 }, // card sets and quizzes from sources: bursts of 6, then 20 a day
   data_export: { capacity: 3, refillPerSecond: 3 / 86400 }, // 3 per day
 };
 

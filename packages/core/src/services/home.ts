@@ -18,11 +18,12 @@ export type HomeView = {
 export async function getHome(ctx: ServiceContext, userId: string): Promise<HomeView> {
   const now = ctx.now();
   return asUser(ctx.db, userId, async (tx) => {
-    const [profile, prefs, active, decks, resume] = await Promise.all([
+    const [profile, prefs, active, decks, notebookDecks, resume] = await Promise.all([
       profiles.getProfile(tx, userId),
       profiles.getPreferences(tx, userId),
       curriculum.listPaths(tx, userId, ['active']),
       flashcards.deckCounts(tx, userId, now),
+      flashcards.notebookDeckCounts(tx, userId, now),
       lessons.latestInProgress(tx, userId),
     ]);
     const today = localDay(now, profile?.timezone ?? 'UTC');
@@ -46,7 +47,8 @@ export async function getHome(ctx: ServiceContext, userId: string): Promise<Home
         };
       }),
     );
-    const activeDecks = decks.filter((d) => paths.some((p) => p.id === d.pathId));
+    // Paths that are active, and every notebook with cards from its sources (one review queue, R4b).
+    const activeDecks = [...decks.filter((d) => paths.some((p) => p.id === d.pathId)), ...notebookDecks];
     const nextDues = activeDecks.map((d) => d.nextDue).filter((d): d is Date => d !== null);
 
     return {

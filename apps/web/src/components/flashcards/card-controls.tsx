@@ -1,6 +1,6 @@
 'use client';
 import { Badge, Button, cn, Field, Notice, Textarea } from '@lumen/ui';
-import { CARD_STATE_LABEL, type CardType } from '@lumen/core/domain';
+import { CARD_STATE_LABEL, type CardType, type PassageView } from '@lumen/core/domain';
 import { Layers, Plus, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -8,6 +8,7 @@ import { createCardAction, deleteCardAction, requestFlashcardsAction, updateCard
 import type { ActionState } from '@/lib/action-state-types';
 import type { CardView } from '@/lib/flashcard-types';
 import { useFormAction } from '@/lib/use-form-action';
+import { PassageNote } from '@/components/research/passage-note';
 import { CardText, ClozeExtra } from './card-face';
 
 const FRONT_MAX = 1000;
@@ -125,13 +126,13 @@ export function CardComposer({ lessonId, onDone }: { lessonId: string; onDone: (
   );
 }
 
-function stateBadge(card: CardView) {
+function stateBadge(card: Pick<CardView, 'suspended' | 'state'>) {
   if (card.suspended) return <Badge>Suspended</Badge>;
   if (card.state === 'new') return <Badge tone="accent">New</Badge>;
   return <Badge>{CARD_STATE_LABEL[card.state]}</Badge>;
 }
 
-function dueText(card: CardView, now: number) {
+function dueText(card: Pick<CardView, 'suspended' | 'state' | 'dueAt'>, now: number) {
   if (card.suspended || card.state === 'new') return null;
   const ms = new Date(card.dueAt).getTime() - now;
   if (ms <= 0) return 'Due now';
@@ -141,7 +142,14 @@ function dueText(card: CardView, now: number) {
 }
 
 /** One card: both sides, its review state, and edit / suspend / delete. */
-export function CardItem({ card, showLesson = false, now }: { card: CardView; showLesson?: boolean; now: number }) {
+/** What a card row needs: lesson cards (F11) and cards from sources (R4b, with their passage). */
+export type CardItemData = Pick<CardView, 'id' | 'type' | 'front' | 'back' | 'origin' | 'suspended' | 'state' | 'dueAt'> & {
+  lessonId?: string | null;
+  lessonTitle?: string | null;
+  passage?: PassageView | null;
+};
+
+export function CardItem({ card, showLesson = false, now }: { card: CardItemData; showLesson?: boolean; now: number }) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [front, setFront] = useState(card.front);
@@ -173,7 +181,7 @@ export function CardItem({ card, showLesson = false, now }: { card: CardView; sh
   const due = dueText(card, now);
 
   return (
-    <article aria-labelledby={headingId} className={cn('rounded-panel border border-line bg-surface p-4', (deleting || card.suspended) && 'opacity-70')}>
+    <article aria-labelledby={headingId} className={cn('rounded-panel border border-line bg-surface p-4', deleting && 'opacity-70', card.suspended && 'border-dashed')}>
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
         <h3 id={headingId} className="sr-only">
           Card: {card.front.slice(0, 80)}
@@ -222,6 +230,7 @@ export function CardItem({ card, showLesson = false, now }: { card: CardView; sh
             <CardText type={card.type} front={card.front} back={card.back} side="back" />
             {card.type === 'cloze' && <ClozeExtra back={card.back} />}
           </div>
+          {card.passage && <PassageNote passage={card.passage} className="text-sm sm:col-span-2" />}
         </div>
       )}
 

@@ -5,8 +5,9 @@ import { formObject, toErrorState, type ActionState } from '@/server/action-stat
 import { serviceContext } from '@/server/context';
 import { requireUser } from '@/server/session';
 
-function refresh(lessonId?: string) {
+function refresh(lessonId?: string | null, notebookId?: string | null) {
   if (lessonId) revalidatePath(`/lessons/${lessonId}`);
+  if (notebookId) revalidatePath(`/notebooks/${notebookId}/practice`);
   revalidatePath('/flashcards', 'layout');
 }
 
@@ -39,7 +40,7 @@ export async function updateCardAction(cardId: string, _prev: ActionState, form:
   const input = 'suspended' in fields ? { suspended: fields.suspended === 'true' } : fields;
   try {
     const row = await flashcardsService.updateCard(serviceContext(), user.id, cardId, input);
-    refresh(row.lesson_id);
+    refresh(row.lesson_id, row.notebook_id);
   } catch (error) {
     return toErrorState(error);
   }
@@ -50,7 +51,7 @@ export async function deleteCardAction(cardId: string, _prev: ActionState, _form
   const user = await requireUser();
   try {
     const row = await flashcardsService.deleteCard(serviceContext(), user.id, cardId);
-    refresh(row.lesson_id);
+    refresh(row.lesson_id, row.notebook_id);
   } catch (error) {
     return toErrorState(error);
   }

@@ -6,10 +6,69 @@ import { CardItem } from './card-controls';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** The flashcards page: what is due today, then one row per path. */
+interface DeckRow {
+  key: string;
+  title: string;
+  href: string;
+  reviewHref: string;
+  total: number;
+  suspended: number;
+  due: number;
+  newCards: number;
+}
+
+/** Decks with what is due and new in each, and a review button. */
+function DeckList({ id, heading, rows, newAllowance }: { id: string; heading: string; rows: DeckRow[]; newAllowance: number }) {
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id} className="text-lg font-semibold">
+        {heading}
+      </h2>
+      <ul className="mt-3 divide-y divide-line border-y border-line">
+        {rows.map((d) => {
+          const newHere = Math.min(d.newCards, newAllowance);
+          return (
+            <li key={d.key} className="flex flex-wrap items-center gap-x-6 gap-y-2 py-4">
+              <div className="min-w-0 flex-1">
+                <Link href={d.href} className="font-medium underline-offset-4 hover:underline">
+                  {d.title}
+                </Link>
+                <p className="text-sm text-ink-muted">
+                  {plural(d.total, 'card', 'cards')}
+                  {d.suspended > 0 ? `, ${d.suspended} suspended` : ''}
+                </p>
+              </div>
+              <dl className="flex gap-5 text-sm">
+                <div>
+                  <dt className="text-ink-muted">Due</dt>
+                  <dd className="font-medium tabular-nums">{d.due}</dd>
+                </div>
+                <div>
+                  <dt className="text-ink-muted">New</dt>
+                  <dd className="font-medium tabular-nums">{d.newCards}</dd>
+                </div>
+              </dl>
+              {d.due + newHere > 0 ? (
+                <Button asChild size="sm" variant="secondary">
+                  <Link href={d.reviewHref}>
+                    Review<span className="sr-only"> {d.title}</span>
+                  </Link>
+                </Button>
+              ) : (
+                <span className="w-[4.75rem] text-sm text-ink-muted">Done</span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** The flashcards page: what is due today, then one row per path and per notebook. */
 export function DecksOverview({ view, now }: { view: DecksView; now: number }) {
-  const { decks, totals } = view;
-  if (decks.length === 0) {
+  const { decks, notebookDecks, totals } = view;
+  if (decks.length === 0 && notebookDecks.length === 0) {
     return (
       <EmptyState
         title="No flashcards yet"
@@ -19,12 +78,12 @@ export function DecksOverview({ view, now }: { view: DecksView; now: number }) {
           </Button>
         }
       >
-        Open a lesson and choose “Make cards from this lesson”, or write your own cards there. They’ll appear here, ready to review.
+        Open a lesson and choose “Make cards from this lesson”, or make cards from a notebook’s sources. They’ll appear here, ready to review.
       </EmptyState>
     );
   }
   const ready = totals.due + totals.newAvailable;
-  const soonest = decks
+  const soonest = [...decks, ...notebookDecks]
     .map((d) => d.nextDue)
     .filter((d): d is Date => d !== null && new Date(d).getTime() > now)
     .sort((a, b) => new Date(a).getTime() - new Date(b).getTime())[0];
@@ -57,48 +116,22 @@ export function DecksOverview({ view, now }: { view: DecksView; now: number }) {
         )}
       </section>
 
-      <section aria-labelledby="decks-heading">
-        <h2 id="decks-heading" className="text-lg font-semibold">
-          By path
-        </h2>
-        <ul className="mt-3 divide-y divide-line border-y border-line">
-          {decks.map((d) => {
-            const newHere = Math.min(d.newCards, view.newAllowance);
-            return (
-              <li key={d.pathId} className="flex flex-wrap items-center gap-x-6 gap-y-2 py-4">
-                <div className="min-w-0 flex-1">
-                  <Link href={`/flashcards/${d.pathId}`} className="font-medium underline-offset-4 hover:underline">
-                    {d.pathTitle}
-                  </Link>
-                  <p className="text-sm text-ink-muted">
-                    {plural(d.total, 'card', 'cards')}
-                    {d.suspended > 0 ? `, ${d.suspended} suspended` : ''}
-                  </p>
-                </div>
-                <dl className="flex gap-5 text-sm">
-                  <div>
-                    <dt className="text-ink-muted">Due</dt>
-                    <dd className="font-medium tabular-nums">{d.due}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-ink-muted">New</dt>
-                    <dd className="font-medium tabular-nums">{d.newCards}</dd>
-                  </div>
-                </dl>
-                {d.due + newHere > 0 ? (
-                  <Button asChild size="sm" variant="secondary">
-                    <Link href={`/flashcards/review?path=${d.pathId}`}>
-                      Review<span className="sr-only"> {d.pathTitle}</span>
-                    </Link>
-                  </Button>
-                ) : (
-                  <span className="w-[4.75rem] text-sm text-ink-muted">Done</span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      {decks.length > 0 && (
+        <DeckList
+          id="decks-heading"
+          heading="By path"
+          newAllowance={view.newAllowance}
+          rows={decks.map((d) => ({ key: d.pathId, title: d.pathTitle, href: `/flashcards/${d.pathId}`, reviewHref: `/flashcards/review?path=${d.pathId}`, ...d }))}
+        />
+      )}
+      {notebookDecks.length > 0 && (
+        <DeckList
+          id="notebook-decks-heading"
+          heading="From your sources"
+          newAllowance={view.newAllowance}
+          rows={notebookDecks.map((d) => ({ key: d.notebookId, title: d.notebookTitle, href: `/notebooks/${d.notebookId}/practice`, reviewHref: `/flashcards/review?notebook=${d.notebookId}`, ...d }))}
+        />
+      )}
     </div>
   );
 }

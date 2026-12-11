@@ -25,3 +25,5 @@ export type { ResearchConversationView, ResearchMessageView, CitationView, Resea
 export type { NotebooksView, NotebookView, SourceRowView, ReaderView, SourceDisplayStatus, SearchResponse, SearchResult, MeaningNote } from './research';
 export * as studyMaterialService from './study-materials';
 export type { MaterialsPanelView, MaterialView, MaterialLive, MaterialRowView, MaterialSourceOption } from './study-materials';
+export * as sourcePracticeService from './source-practice';
+export type { PracticePanelView, PracticeJobView, SourceCardView, SourceQuizRowView } from './source-practice';

@@ -1,5 +1,5 @@
 import { flashcardsPrompt, trimLessonForContext } from '@lumen/ai';
-import { asSystem, asUser, flashcards, jobs, learner, lessons, type Executor } from '@lumen/db';
+import { asSystem, asUser, flashcards, jobs, learner, lessons, research, type Executor } from '@lumen/db';
 import { z } from 'zod';
 import {
   AI_CARDS_PER_SET,
@@ -11,6 +11,7 @@ import {
   MAX_AI_CARD_SETS,
   NEW_CARDS_PER_DAY,
   normalizeFlashcards,
+  passageView,
   RATING_OUTCOME,
   REVIEW_BATCH,
   type CardState,
@@ -28,6 +29,8 @@ import { assertUuid, loadOwnedLesson } from './lessons';
 export const FLASHCARDS_JOB = 'flashcards.generate';
 
 const CARD_NOT_FOUND = 'This card no longer exists.';
+const NOTEBOOK_NOT_FOUND = 'This notebook doesn’t exist or isn’t yours.';
+type DeckCounts = { total: number; due: number; newCards: number; suspended: number; nextDue: Date | null };
 const PATH_NOT_FOUND = 'This learning path doesn’t exist or isn’t yours.';
 const LESSON_MATERIAL_CHARS = 20_000;
 const DAY_MS = 86_400_000;
@@ -252,18 +255,21 @@ export const generateFlashcardsJob: JobHandler = async ({ ctx, job, progress, ca
 export async function getDecks(ctx: ServiceContext, userId: string) {
   const now = ctx.now();
   return asUser(ctx.db, userId, async (tx) => {
-    const [decks, startedToday, reviewedToday] = await Promise.all([
+    const [decks, notebookDecks, startedToday, reviewedToday] = await Promise.all([
       flashcards.deckCounts(tx, userId, now),
+      flashcards.notebookDeckCounts(tx, userId, now),
       flashcards.newCardsStartedSince(tx, userId, new Date(now.getTime() - DAY_MS)),
       flashcards.reviewsSince(tx, userId, new Date(now.getTime() - DAY_MS)),
     ]);
     const newAllowance = Math.max(0, NEW_CARDS_PER_DAY - startedToday);
+    const all: DeckCounts[] = [...decks, ...notebookDecks];
     return {
       decks,
+      notebookDecks,
       totals: {
-        cards: decks.reduce((n, d) => n + d.total, 0),
-        due: decks.reduce((n, d) => n + d.due, 0),
-        newAvailable: Math.min(newAllowance, decks.reduce((n, d) => n + d.newCards, 0)),
+        cards: all.reduce((n, d) => n + d.total, 0),
+        due: all.reduce((n, d) => n + d.due, 0),
+        newAvailable: Math.min(newAllowance, all.reduce((n, d) => n + d.newCards, 0)),
       },
       newAllowance,
       reviewedToday,
@@ -296,7 +302,7 @@ export type DeckView = Awaited<ReturnType<typeof getDeck>>;
 
 type ScheduledRow = Awaited<ReturnType<typeof flashcards.dueCards>>[number];
 
-function reviewCardView(r: Omit<ScheduledRow, 'lesson_title'> & { lesson_title?: string | null }, now: Date) {
+function reviewCardView(r: Omit<ScheduledRow, 'lesson_title' | 'notebook_title'> & { lesson_title?: string | null; notebook_title?: string | null }, now: Date) {
   const intervals = previewIntervals(r as StoredSchedule, now);
   return {
     id: r.id,
@@ -307,6 +313,9 @@ function reviewCardView(r: Omit<ScheduledRow, 'lesson_title'> & { lesson_title?:
     lessonId: r.lesson_id,
     lessonTitle: r.lesson_title ?? null,
     pathId: r.path_id,
+    notebookId: r.notebook_id,
+    notebookTitle: r.notebook_title ?? null,
+    passage: passageView(r),
     state: cardStateOf(r.state) as CardState,
     dueAt: r.due_at,
     intervals: { 1: intervals[1].label, 2: intervals[2].label, 3: intervals[3].label, 4: intervals[4].label },
@@ -316,30 +325,40 @@ export type ReviewCardView = ReturnType<typeof reviewCardView>;
 
 /**
  * A batch of cards to review now: everything due (most overdue first), then new cards up to today's
- * allowance. Optionally limited to one path.
+ * allowance. Optionally limited to one path or one notebook (cards from sources, R4b).
  */
-export async function getReviewSession(ctx: ServiceContext, userId: string, opts: { pathId?: string } = {}) {
+export async function getReviewSession(ctx: ServiceContext, userId: string, opts: { pathId?: string; notebookId?: string } = {}) {
   const pathId = opts.pathId && uuid.safeParse(opts.pathId).success ? opts.pathId : undefined;
   if (opts.pathId && !pathId) throw new ServiceError('not_found', PATH_NOT_FOUND);
+  const notebookId = !pathId && opts.notebookId && uuid.safeParse(opts.notebookId).success ? opts.notebookId : undefined;
+  if (!pathId && opts.notebookId && !notebookId) throw new ServiceError('not_found', NOTEBOOK_NOT_FOUND);
   const now = ctx.now();
   return asUser(ctx.db, userId, async (tx) => {
     let pathTitle: string | null = null;
+    let notebookTitle: string | null = null;
     if (pathId) {
       const path = await tx.selectFrom('learning_paths').select(['title', 'owner_id']).where('id', '=', pathId).executeTakeFirst();
       if (!path || path.owner_id !== userId) throw new ServiceError('not_found', PATH_NOT_FOUND);
       pathTitle = path.title;
     }
-    const [due, startedToday, counts] = await Promise.all([
-      flashcards.dueCards(tx, userId, { now, pathId, limit: REVIEW_BATCH }),
+    if (notebookId) {
+      const notebook = await research.getNotebook(tx, userId, notebookId);
+      if (!notebook) throw new ServiceError('not_found', NOTEBOOK_NOT_FOUND);
+      notebookTitle = notebook.title;
+    }
+    const [due, startedToday, pathCounts, notebookCounts] = await Promise.all([
+      flashcards.dueCards(tx, userId, { now, pathId, notebookId, limit: REVIEW_BATCH }),
       flashcards.newCardsStartedSince(tx, userId, new Date(now.getTime() - DAY_MS)),
       flashcards.deckCounts(tx, userId, now),
+      flashcards.notebookDeckCounts(tx, userId, now),
     ]);
     const allowance = Math.max(0, NEW_CARDS_PER_DAY - startedToday);
-    const fresh = await flashcards.newCards(tx, userId, { pathId, limit: Math.min(allowance, REVIEW_BATCH - due.length) });
-    const scoped = pathId ? counts.filter((d) => d.pathId === pathId) : counts;
+    const fresh = await flashcards.newCards(tx, userId, { pathId, notebookId, limit: Math.min(allowance, REVIEW_BATCH - due.length) });
+    const scoped: DeckCounts[] = pathId ? pathCounts.filter((d) => d.pathId === pathId) : notebookId ? notebookCounts.filter((d) => d.notebookId === notebookId) : [...pathCounts, ...notebookCounts];
     const nextDue = scoped.map((d) => d.nextDue).filter((d): d is Date => d !== null && d > now).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
     return {
       path: pathId ? { id: pathId, title: pathTitle! } : null,
+      notebook: notebookId ? { id: notebookId, title: notebookTitle! } : null,
       cards: [...due, ...fresh].map((r) => reviewCardView(r, now)),
       remaining: { due: scoped.reduce((n, d) => n + d.due, 0), newCards: Math.min(allowance, scoped.reduce((n, d) => n + d.newCards, 0)) },
       totalCards: scoped.reduce((n, d) => n + d.total - d.suspended, 0),
@@ -392,7 +411,8 @@ export async function reviewCard(ctx: ServiceContext, userId: string, raw: unkno
       durationMs: durationMs ?? null,
       reviewedAt: now,
     });
-    await recordReviewEvidence(tx, { userId, cardId, reviewId: review.id, rating, repeated, pathId: card.path_id, now });
+    // Cards from sources practise no course concepts (R4b): they never move the learner model.
+    if (card.path_id) await recordReviewEvidence(tx, { userId, cardId, reviewId: review.id, rating, repeated, pathId: card.path_id, now });
     await recordStudy(tx, userId, now, { reviews: 1, reviewSeconds: Math.min(STUDY.maxReviewSeconds, (durationMs ?? 0) / 1000) });
 
     const again = next.dueAt.getTime() - now.getTime() <= 30 * 60_000;

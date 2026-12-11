@@ -1,4 +1,4 @@
-import type { MaterialsPanelView, MaterialView, NotebooksView, NotebookView, ReaderView, ResearchConversationView, SearchResponse, SearchResult } from '@lumen/core';
+import type { MaterialsPanelView, MaterialView, PracticePanelView, SourceCardView, NotebooksView, NotebookView, ReaderView, ResearchConversationView, SearchResponse, SearchResult } from '@lumen/core';
 import { buildSnippet, queryTerms } from '@lumen/core/domain';
 import { notFound } from 'next/navigation';
 import { AskBody } from '@/components/research/ask-body';
@@ -6,6 +6,7 @@ import { MaterialBody } from '@/components/research/material-body';
 import { MaterialsBody } from '@/components/research/materials-body';
 import { NotebookBody } from '@/components/research/notebook-body';
 import { NotebookList } from '@/components/research/notebook-list';
+import { PracticeBody } from '@/components/research/practice-body';
 import { SourceBody } from '@/components/research/source-body';
 
 export const metadata = { title: 'Research' };
@@ -145,6 +146,77 @@ const bigNotebook: MaterialsPanelView = {
   materials: [],
   sources: [...materialsPanel.sources, { id: id(16), title: 'Biochemistry textbook, part 2', chars: 330_000, pages: 165 }],
 };
+const NOW = new Date('2026-12-24T09:00:00Z');
+const hoursFrom = (h: number) => new Date(NOW.getTime() + h * 3_600_000);
+const quoteAt = (quote: string) => Math.max(0, TEXT.indexOf(quote));
+const fromText = (quote: string, sourceId: string | null = id(11)) => ({ sourceId, sourceTitle: 'Molecular biology of the cell, chapter 11', pageStart: 612, pageEnd: 612, at: quoteAt(quote), len: quote.length, quote });
+const sourceCards: SourceCardView[] = [
+  {
+    id: id(401),
+    type: 'basic',
+    front: 'What does active transport use that passive transport does not?',
+    back: 'Energy, usually from ATP, to move solutes against their concentration gradient.',
+    origin: 'ai',
+    suspended: false,
+    state: 'review',
+    dueAt: hoursFrom(-3),
+    createdAt: hoursFrom(-200),
+    passage: fromText('Active transport uses energy'),
+  },
+  {
+    id: id(402),
+    type: 'cloze',
+    front: '{{Osmosis}} is the movement of water across a selectively permeable membrane.',
+    back: '',
+    origin: 'ai',
+    suspended: false,
+    state: 'new',
+    dueAt: NOW,
+    createdAt: hoursFrom(-2),
+    passage: fromText('Osmosis is'),
+  },
+  {
+    id: id(403),
+    type: 'basic',
+    front: 'Which proteins let ions cross the membrane without using energy?',
+    back: 'Channel proteins.',
+    origin: 'ai',
+    suspended: true,
+    state: 'learning',
+    dueAt: hoursFrom(30),
+    createdAt: hoursFrom(-2),
+    passage: { ...fromText('Active transport uses energy'), sourceId: null, sourceTitle: 'Old lecture handout' },
+  },
+];
+const practicePanel: PracticePanelView = {
+  notebook: { id: id(1), title: 'Cell biology' },
+  available: true,
+  sources: materialsPanel.sources,
+  defaultSourceIds: materialsPanel.defaultSourceIds,
+  cap: { chars: 400_000, pages: 200 },
+  cards: sourceCards,
+  cardCounts: { total: 3, due: 1, newCards: 1, suspended: 1 },
+  newAllowanceUsed: 4,
+  canMakeCards: true,
+  quizzes: [
+    { id: id(501), title: 'Check your understanding: Membrane transport', questionCount: 10, createdAt: hoursFrom(-30), attempts: 2, bestScore: 0.8, inProgress: false },
+    { id: id(502), title: 'Osmosis and tonicity', questionCount: 9, createdAt: hoursFrom(-4), attempts: 0, bestScore: null, inProgress: true },
+  ],
+  canMakeQuiz: true,
+  jobs: { cards: null, quiz: null },
+  limits: { cardsPerSet: 20, quizQuestions: 10, maxCardSets: 10, maxQuizzes: 10 },
+};
+const practiceWriting: PracticePanelView = {
+  ...practicePanel,
+  cards: [],
+  cardCounts: { total: 0, due: 0, newCards: 0, suspended: 0 },
+  quizzes: [],
+  jobs: {
+    cards: { id: id(601), status: 'running', progress: 40, stage: 'Reading your sources', errorMessage: null },
+    quiz: { id: id(602), status: 'failed', progress: 60, stage: null, errorMessage: 'We couldn’t write a good quiz from these sources this time. Please try again.' },
+  },
+};
+
 const materialBase = {
   kind: 'summary' as const,
   kindLabel: 'Summary',
@@ -236,7 +308,8 @@ const readyOnly = { ...notebook, sources: notebook.sources.filter((s) => s.statu
  * ?view=search, ?view=search-words, ?view=search-none, ?view=search-error, and questions:
  * ?view=ask, ?view=ask-streaming, ?view=ask-empty, ?view=ask-no-sources, ?view=ask-unavailable, ?view=ask-full, and study
  * materials: ?view=materials, ?view=materials-big, ?view=materials-none, ?view=material, ?view=material-mindmap,
- * ?view=material-writing, ?view=material-failed.
+ * ?view=material-writing, ?view=material-failed, and cards and quizzes: ?view=practice, ?view=practice-writing,
+ * ?view=practice-none, ?view=practice-unavailable.
  * Not served in production; buttons call the real server actions, which refuse a signed-out visitor.
  */
 export default async function ResearchDesignPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
@@ -244,7 +317,15 @@ export default async function ResearchDesignPage({ searchParams }: { searchParam
   const { view } = await searchParams;
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-6 py-12">
-      {view === 'materials' ? (
+      {view === 'practice' ? (
+        <PracticeBody view={practicePanel} now={NOW.getTime()} />
+      ) : view === 'practice-writing' ? (
+        <PracticeBody view={practiceWriting} now={NOW.getTime()} />
+      ) : view === 'practice-none' ? (
+        <PracticeBody view={{ ...practicePanel, sources: [], defaultSourceIds: [], cards: [], quizzes: [], cardCounts: { total: 0, due: 0, newCards: 0, suspended: 0 } }} now={NOW.getTime()} />
+      ) : view === 'practice-unavailable' ? (
+        <PracticeBody view={{ ...practicePanel, available: false }} now={NOW.getTime()} />
+      ) : view === 'materials' ? (
         <MaterialsBody view={materialsPanel} />
       ) : view === 'materials-big' ? (
         <MaterialsBody view={bigNotebook} />

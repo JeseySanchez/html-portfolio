@@ -56,7 +56,7 @@ Built in F10 (migration `20261214000001_assessments.sql`, D-027).
 | Table | Key columns | Notes |
 |---|---|---|
 | `assessments` | `id`, `owner_id`, `path_id`, `module_id`, `lesson_id?`, `kind` (`lesson_quiz` needs a lesson, `module_test` none), `title`, `question_count` (1–30), `generation_job_id` unique, `prompt_id`/`prompt_version`, `model` | One row per question set. Learner: select own. |
-| `questions` | `id`, `assessment_id`, `position`, `type` (`mcq`,`true_false`,`fill_blank`,`short_answer`), `prompt jsonb` (stem, options), `answer_key jsonb`, `explanation`, `difficulty` 1–3 | Learner column grant excludes `answer_key` and `explanation`. |
+| `questions` | `id`, `assessment_id`, `position`, `type` (`mcq`,`true_false`,`fill_blank`,`short_answer`), `prompt jsonb` (stem, options), `answer_key jsonb`, `explanation`, `difficulty` 1–3; R4b passage columns (below) | Learner column grant excludes `answer_key`, `explanation` and the passage columns (shown after answering). |
 | `question_concepts` | `question_id`, `concept_id` | Concepts the question tests (from lesson objectives). |
 | `assessment_attempts` | `id`, `user_id`, `assessment_id`, `status` (`in_progress`,`completed`), `score numeric(4,3)`, `correct_count`, `started_at`, `completed_at` | At most one open attempt per learner and set (partial unique index). |
 | `responses` | `id`, `attempt_id`, `question_id` (unique together), `answer jsonb`, `is_correct`, `score`, `grader` (`auto`,`ai`), `feedback`, `rubric_results jsonb`, `model`, `latency_ms` | Written once by the server. |
@@ -86,7 +86,9 @@ Built in F11 (migration `20261217000001_flashcards.sql`, D-030). MVP: a path is 
 | `flashcard_concepts` | `card_id`, `concept_id` (PK both) | Server-written; AI cards only. |
 | `card_schedules` | `card_id PK`, `user_id`, `state smallint` (0 new, 1 learning, 2 review, 3 relearning), `due_at`, `stability`, `difficulty`, `elapsed_days`, `scheduled_days`, `learning_steps`, `reps`, `lapses`, `last_review_at`, `version` | Created by trigger with each card; server-written; `version` for optimistic concurrency. Index `(user_id, due_at)`. |
 | `card_reviews` | `id`, `user_id`, `card_id`, `path_id`, `rating 1–4`, `state_before`, `due_before`, `stability_after`, `difficulty_after`, `elapsed_days`, `scheduled_days`, `duration_ms`, `reviewed_at` | Append-only, server-written; the data a future per-learner optimiser trains on. |
-| `decks`, `fsrs_parameters` | | Later: free-standing decks (Research Lab), per-user weights (P4). |
+| `decks`, `fsrs_parameters` | | Later: free-standing decks, per-user weights (P4). |
+
+**R4b (migration `20261224000001_source_practice.sql`, D-038): cards and quizzes from a notebook's sources.** `flashcards` gains `notebook_id?` (cascade); `lesson_id`/`path_id` become nullable and `flashcards_scope` requires exactly one of a lesson (with its path) or a notebook. `assessments` gains `notebook_id?` and the kind `source_quiz`; `path_id`/`module_id` become nullable (`assessments_notebook_scope`). `card_reviews.path_id` is nullable. Notebook cards and questions carry a passage, all set together (`flashcards_passage`, `questions_passage`): `source_id?` and `chunk_id?` (set null when removed), `source_title` (1–300), `page_start?`, `page_end?`, `char_start`, `char_end` (> start), `quote` (1–1000). Exported. Reviews of notebook cards write no mastery evidence.
 
 ## 6. Research Lab (Phase 3)
 

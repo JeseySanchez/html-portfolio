@@ -24,11 +24,14 @@ export function GenerationProgress({
   initial,
   onSuccess = 'open',
   compact = false,
+  label: progressLabel = 'Path preparation progress',
 }: {
   jobId: string;
   initial: GenerationStatus;
   onSuccess?: 'open' | 'refresh';
   compact?: boolean;
+  /** The progress bar's accessible name. */
+  label?: string;
 }) {
   const router = useRouter();
   const [polled, setStatus] = useState(initial);
@@ -100,7 +103,7 @@ export function GenerationProgress({
       </div>
       <div
         role="progressbar"
-        aria-label="Path preparation progress"
+        aria-label={progressLabel}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent}

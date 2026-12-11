@@ -234,7 +234,7 @@ describe('lesson quizzes', () => {
     const retaken = await db.selectFrom('mastery_evidence').select('weight').where('user_id', '=', user).orderBy('occurred_at', 'desc').executeTakeFirstOrThrow();
     expect(Number(retaken.weight)).toBeCloseTo(fullWeight * 0.25, 3);
 
-    const understanding = await learnerService.getPathUnderstanding(c, user, before.path.id);
+    const understanding = await learnerService.getPathUnderstanding(c, user, before.path!.id);
     const mean = understanding.concepts.find((k) => k.id === conceptId)!;
     expect(['practicing', 'proficient']).toContain(mean.state);
     expect(mean.explain?.summary).toBeTruthy();

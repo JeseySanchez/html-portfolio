@@ -425,10 +425,38 @@ Architecture Decision Records (lightweight). Status values: **Proposed** (awaiti
 - **Storage:** `study_materials` and `study_material_citations` (the same shape as `research_citations`)
   rather than one `study_artifacts` table with JSON content: Markdown with `[[n]]` markers is what the
   reader renders and what the learner edits. Flashcards and quizzes from sources (R4b) stay in the existing
-  F10/F11 tables.
+  F10/F11 tables (D-038).
 - **Editing:** learners rename and edit the Markdown (RLS allows updating only `title`, `content`, `edited`
   and `updated_at` on finished materials). Markers they keep still link; markers they delete disappear.
 - **Mind map:** a nested list drawn with CSS as a central topic over branch cards; it stays a list for
   screen readers and editing.
 - **Limits:** `study_material` rate limit (bursts of 6, then 20 a day), the monthly AI budget, 50 materials
   per notebook.
+
+### D-038: Flashcards and quizzes from sources reuse the F10/F11 tables, with a notebook scope and a checked passage
+- **Status:** Accepted (R4b, 2026-12-24). ⚠ Taken without asking the owner, because the session was told to
+  continue without questions; it follows RESEARCH_LAB_PLAN R4 ("reuse F11/F10") and can be revisited.
+- **Schema:** `flashcards` and `assessments` get a nullable `notebook_id`; `lesson_id`/`path_id` (and
+  `module_id`) become nullable, and a check constraint makes each row belong to exactly one of a lesson (or
+  path) or a notebook. Cards and questions from sources carry the passage they came from: `source_id`,
+  `chunk_id` (both set null when the source is removed), `source_title`, pages, `char_start`/`char_end` and
+  the `quote`, all set together. `card_reviews.path_id` is nullable. The new assessment kind is
+  `source_quiz`. Alternative considered: separate `source_cards`/`source_questions` tables; rejected because
+  they would duplicate FSRS scheduling, the review screen, grading and the quiz page.
+- **Reviews:** cards from sources join the one daily review queue and the daily new-card allowance, appear
+  as their own decks under "From your sources", and can be reviewed per notebook (`?notebook=`).
+- **Learner model:** reviews and quiz answers from sources record **no** mastery evidence: notebook
+  material has no concepts in a path, so there is nothing to credit. A later phase could map sources to
+  concepts.
+- **Grounding:** the chosen sources (whole, capped as in D-037) go as numbered passages in one cached context
+  block. The model returns, for each card or question, a passage number and a short quote copied from it
+  (structured output, so Claude citations aren't used). Each quote is found in that passage
+  (`locateQuote`: case, spacing and typographic marks folded; 12–400 characters; no ellipses) and stored with
+  its exact offsets; an item whose quote isn't found is dropped. Repeats of the newest cards or the last
+  three quizzes' stems are avoided and dropped. A set needs at least 8 cards or 6 questions (quiz: one repair
+  round), otherwise the job fails with a plain message and nothing is saved.
+- **Answer keys:** questions from sources keep the existing column grants, so the passage (like the answer
+  key) is shown only after the learner answers.
+- **Model and limits:** `claude-opus-5-5` at medium effort, 12k output tokens for cards (about 20) and 16k
+  for a quiz (10 questions); up to about $0.65 a set at the cap. `source_practice` rate limit: bursts of 6,
+  then 20 a day; the monthly AI budget applies. 10 card sets and 10 quizzes per notebook.

@@ -7,7 +7,7 @@ import { ReviewSession } from '@/components/flashcards/review-session';
 
 export const metadata = { title: 'Flashcards' };
 
-// Fixed data for the flashcard screens. ?view=lesson | decks | deck | review | empty.
+// Fixed data for the flashcard screens. ?view=lesson | decks | deck | review | review-source | empty.
 // The review session runs in preview mode here: ratings advance locally and aren't saved.
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -39,7 +39,8 @@ const decks: DecksView = {
     { pathId: PATH, pathTitle: 'Statistics for everyday decisions', total: 46, due: 12, newCards: 8, suspended: 2, nextDue: at(-2) },
     { pathId: id(3), pathTitle: 'Spanish for travel', total: 30, due: 0, newCards: 0, suspended: 0, nextDue: at(20) },
   ],
-  totals: { cards: 76, due: 12, newAvailable: 8 },
+  notebookDecks: [{ notebookId: id(200), notebookTitle: 'Statistics reading', total: 20, due: 3, newCards: 12, suspended: 0, nextDue: at(-1) }],
+  totals: { cards: 96, due: 15, newAvailable: 14 },
   newAllowance: 14,
   reviewedToday: 6,
 };
@@ -48,14 +49,41 @@ const intervals = (again: string, hard: string, good: string, easy: string) => (
 const session: ReviewSessionView = {
   path: { id: PATH, title: 'Statistics for everyday decisions' },
   cards: [
-    { id: id(41), version: 3, type: 'basic', front: cards[0]!.front, back: cards[0]!.back, lessonId: LESSON, lessonTitle: 'Mean and median', pathId: PATH, state: 'review', dueAt: at(-2), intervals: intervals('10 min', '4 days', '11 days', '1.1 mo') },
-    { id: id(42), version: 1, type: 'cloze', front: cards[1]!.front, back: cards[1]!.back, lessonId: LESSON, lessonTitle: 'Mean and median', pathId: PATH, state: 'learning', dueAt: at(0), intervals: intervals('1 min', '6 min', '1 day', '3 days') },
-    { id: id(43), version: 0, type: 'basic', front: cards[2]!.front, back: cards[2]!.back, lessonId: LESSON, lessonTitle: 'Mean and median', pathId: PATH, state: 'new', dueAt: at(0), intervals: intervals('1 min', '6 min', '10 min', '8 days') },
+    { id: id(41), version: 3, type: 'basic', front: cards[0]!.front, back: cards[0]!.back, lessonId: LESSON, lessonTitle: 'Mean and median', pathId: PATH, notebookId: null, notebookTitle: null, passage: null, state: 'review', dueAt: at(-2), intervals: intervals('10 min', '4 days', '11 days', '1.1 mo') },
+    { id: id(42), version: 1, type: 'cloze', front: cards[1]!.front, back: cards[1]!.back, lessonId: LESSON, lessonTitle: 'Mean and median', pathId: PATH, notebookId: null, notebookTitle: null, passage: null, state: 'learning', dueAt: at(0), intervals: intervals('1 min', '6 min', '1 day', '3 days') },
+    { id: id(43), version: 0, type: 'basic', front: cards[2]!.front, back: cards[2]!.back, lessonId: LESSON, lessonTitle: 'Mean and median', pathId: PATH, notebookId: null, notebookTitle: null, passage: null, state: 'new', dueAt: at(0), intervals: intervals('1 min', '6 min', '10 min', '8 days') },
   ],
+  notebook: null,
   remaining: { due: 2, newCards: 1 },
   totalCards: 46,
   nextDue: at(3),
   newAllowance: 14,
+};
+
+const sourceSession: ReviewSessionView = {
+  ...session,
+  path: null,
+  notebook: { id: id(200), title: 'Statistics reading' },
+  cards: [
+    {
+      id: id(51),
+      version: 1,
+      type: 'basic',
+      front: 'Why should a report on house prices use the median rather than the mean?',
+      back: 'A few very expensive homes pull the mean up; the median stays at the price of a typical home.',
+      lessonId: null,
+      lessonTitle: null,
+      pathId: null,
+      notebookId: id(200),
+      notebookTitle: 'Statistics reading',
+      passage: { sourceId: id(201), sourceTitle: 'Field guide to statistics.pdf', pageStart: 6, pageEnd: 6, at: 3105, len: 67, quote: 'For skewed data such as incomes or house prices, report the median.' },
+      state: 'review',
+      dueAt: at(-1),
+      intervals: intervals('10 min', '3 days', '9 days', '24 days'),
+    },
+  ],
+  remaining: { due: 1, newCards: 0 },
+  totalCards: 20,
 };
 
 export default async function FlashcardsDesignPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -74,7 +102,7 @@ export default async function FlashcardsDesignPage({ searchParams }: { searchPar
       {view === 'empty' && (
         <>
           <h1 className="mb-6 text-3xl font-semibold">Flashcards</h1>
-          <DecksOverview view={{ decks: [], totals: { cards: 0, due: 0, newAvailable: 0 }, newAllowance: 20, reviewedToday: 0 }} now={t} />
+          <DecksOverview view={{ decks: [], notebookDecks: [], totals: { cards: 0, due: 0, newAvailable: 0 }, newAllowance: 20, reviewedToday: 0 }} now={t} />
           <div className="mt-10">
             <ReviewSession session={{ ...session, cards: [], remaining: { due: 0, newCards: 0 } }} now={t} preview />
           </div>
@@ -90,6 +118,12 @@ export default async function FlashcardsDesignPage({ searchParams }: { searchPar
         <>
           <h1 className="sr-only">Review flashcards</h1>
           <ReviewSession session={session} now={t} preview />
+        </>
+      )}
+      {view === 'review-source' && (
+        <>
+          <h1 className="sr-only">Review flashcards</h1>
+          <ReviewSession session={sourceSession} now={t} preview />
         </>
       )}
     </main>

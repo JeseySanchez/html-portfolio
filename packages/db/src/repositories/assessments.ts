@@ -1,11 +1,12 @@
 import { sql } from 'kysely';
 import type { Executor } from '../client';
 import type { AssessmentKind, QuestionType } from '../schema';
+import { passageValues, PASSAGE_COLUMNS, type NewPassage } from './passages';
 
 // Assessments are written by services (asSystem). Learners read their own through RLS; the answer key
 // and explanation columns are not granted to them, so they are only ever read with asSystem.
 
-const ASSESSMENT_COLUMNS = ['id', 'owner_id', 'path_id', 'module_id', 'lesson_id', 'kind', 'title', 'question_count', 'model', 'created_at'] as const;
+const ASSESSMENT_COLUMNS = ['id', 'owner_id', 'path_id', 'module_id', 'lesson_id', 'notebook_id', 'kind', 'title', 'question_count', 'model', 'created_at'] as const;
 
 export interface NewQuestion {
   type: QuestionType;
@@ -14,13 +15,17 @@ export interface NewQuestion {
   explanation: string;
   difficulty: number;
   conceptIds: string[];
+  /** Source quizzes: the passage the question was written from. */
+  passage?: NewPassage;
 }
 
 export interface NewAssessment {
   ownerId: string;
-  pathId: string;
-  moduleId: string;
+  /** Course quizzes: path and module (and lesson for a lesson quiz). Source quizzes: the notebook. */
+  pathId: string | null;
+  moduleId: string | null;
   lessonId: string | null;
+  notebookId?: string | null;
   kind: AssessmentKind;
   title: string;
   jobId: string | null;
@@ -43,6 +48,7 @@ export async function insertAssessment(db: Executor, input: NewAssessment): Prom
       path_id: input.pathId,
       module_id: input.moduleId,
       lesson_id: input.lessonId,
+      notebook_id: input.notebookId ?? null,
       kind: input.kind,
       title: input.title,
       question_count: input.questions.length,
@@ -64,6 +70,7 @@ export async function insertAssessment(db: Executor, input: NewAssessment): Prom
         answer_key: JSON.stringify(q.answerKey),
         explanation: q.explanation,
         difficulty: q.difficulty,
+        ...passageValues(q.passage),
       })),
     )
     .returning(['id', 'position'])
@@ -77,10 +84,12 @@ export async function getAssessment(db: Executor, assessmentId: string) {
   return db.selectFrom('assessments').select(ASSESSMENT_COLUMNS).where('id', '=', assessmentId).executeTakeFirst();
 }
 
-/** Assessments for a lesson (quizzes) or a module (tests), newest first. */
-export async function listFor(db: Executor, ownerId: string, scope: { lessonId: string } | { moduleId: string; kind: AssessmentKind }) {
+/** Assessments for a lesson (quizzes), a module (tests) or a notebook (source quizzes), newest first. */
+export async function listFor(db: Executor, ownerId: string, scope: { lessonId: string } | { moduleId: string; kind: AssessmentKind } | { notebookId: string }) {
   let q = db.selectFrom('assessments').select(ASSESSMENT_COLUMNS).where('owner_id', '=', ownerId);
-  q = 'lessonId' in scope ? q.where('lesson_id', '=', scope.lessonId) : q.where('module_id', '=', scope.moduleId).where('kind', '=', scope.kind);
+  if ('lessonId' in scope) q = q.where('lesson_id', '=', scope.lessonId);
+  else if ('notebookId' in scope) q = q.where('notebook_id', '=', scope.notebookId);
+  else q = q.where('module_id', '=', scope.moduleId).where('kind', '=', scope.kind);
   return q.orderBy('created_at', 'desc').execute();
 }
 
@@ -112,8 +121,13 @@ export async function getAnswerKey(db: Executor, questionId: string) {
   return db.selectFrom('questions').select(['id', 'assessment_id', 'type', 'prompt', 'answer_key', 'explanation', 'difficulty']).where('id', '=', questionId).executeTakeFirst();
 }
 
+/** Answer keys, explanations and source passages. System only. */
 export async function getAnswerKeys(db: Executor, assessmentId: string) {
-  return db.selectFrom('questions').select(['id', 'answer_key', 'explanation']).where('assessment_id', '=', assessmentId).execute();
+  return db
+    .selectFrom('questions')
+    .select(['id', 'answer_key', 'explanation', ...PASSAGE_COLUMNS])
+    .where('assessment_id', '=', assessmentId)
+    .execute();
 }
 
 // ---------------------------------------------------------------------------

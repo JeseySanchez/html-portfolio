@@ -63,7 +63,7 @@ export async function collectUserData(db: Executor, userId: string) {
     db.selectFrom('bookmarks').select(['id', 'lesson_id', 'path_id', 'section_id', 'section_title', 'created_at', 'updated_at']).where('user_id', '=', userId).orderBy('created_at').execute(),
   ]);
   const [cards, schedules, reviews] = await Promise.all([
-    db.selectFrom('flashcards').select(['id', 'lesson_id', 'path_id', 'type', 'front', 'back', 'origin', 'suspended', 'created_at', 'updated_at']).where('user_id', '=', userId).orderBy('created_at').execute(),
+    db.selectFrom('flashcards').select(['id', 'lesson_id', 'path_id', 'notebook_id', 'type', 'front', 'back', 'origin', 'suspended', 'source_id', 'source_title', 'page_start', 'page_end', 'char_start', 'char_end', 'quote', 'created_at', 'updated_at']).where('user_id', '=', userId).orderBy('created_at').execute(),
     db
       .selectFrom('card_schedules')
       .select(['card_id', 'state', 'due_at', 'stability', 'difficulty', 'reps', 'lapses', 'last_review_at'])
@@ -136,7 +136,7 @@ export async function collectUserData(db: Executor, userId: string) {
       .execute(),
   ]);
   const [assessments, attempts, responses] = await Promise.all([
-    db.selectFrom('assessments').select(['id', 'path_id', 'module_id', 'lesson_id', 'kind', 'title', 'model', 'created_at']).where('owner_id', '=', userId).orderBy('created_at').execute(),
+    db.selectFrom('assessments').select(['id', 'path_id', 'module_id', 'lesson_id', 'notebook_id', 'kind', 'title', 'model', 'created_at']).where('owner_id', '=', userId).orderBy('created_at').execute(),
     db.selectFrom('assessment_attempts').select(['id', 'assessment_id', 'status', 'score', 'correct_count', 'started_at', 'completed_at']).where('user_id', '=', userId).execute(),
     db
       .selectFrom('responses')
@@ -150,7 +150,7 @@ export async function collectUserData(db: Executor, userId: string) {
       ? []
       : await db
           .selectFrom('questions')
-          .select(['id', 'assessment_id', 'position', 'type', 'prompt', 'answer_key', 'explanation'])
+          .select(['id', 'assessment_id', 'position', 'type', 'prompt', 'answer_key', 'explanation', 'source_id', 'source_title', 'page_start', 'page_end', 'char_start', 'char_end', 'quote'])
           .where(
             'assessment_id',
             'in',

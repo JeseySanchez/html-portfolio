@@ -14,6 +14,8 @@ export type AiFeature =
   | 'tutor_signal_classifier'
   | 'research_answer'
   | 'study_material'
+  | 'source_flashcards'
+  | 'source_quiz'
   | 'source_embedding'
   | 'search_query_embedding';
 

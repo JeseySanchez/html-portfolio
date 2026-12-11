@@ -90,7 +90,7 @@ Each milestone ends with: features verified end-to-end, tests green, responsive 
 Notebooks, uploads, ingestion pipeline, hybrid retrieval, grounded chat with validated citations,
 summaries, study-material generator, source-based flashcards, Research → Course conversion.
 Milestones R1–R6 and the open decisions: [RESEARCH_LAB_PLAN.md](RESEARCH_LAB_PLAN.md) (approved; D-033).
-R1 notebooks and sources: built (D-034). R2 search by words and meaning: built (D-035). R3 grounded questions with checked citations: built (D-036). R4a study materials: built (D-037). Next: R4b flashcards and quizzes from sources.
+R1 notebooks and sources: built (D-034). R2 search by words and meaning: built (D-035). R3 grounded questions with checked citations: built (D-036). R4a study materials: built (D-037). R4b flashcards and quizzes from sources: built (D-038). Next: R5.
 
 ### Phase 4: Full Learning Intelligence
 Misconception tracking, all 10 tutor modes, difficulty adaptation, FSRS parameter optimization,
@@ -115,3 +115,4 @@ backup/restore drills, documentation, launch checklist.
 - 2026-12-21: Research Lab R2 (notebook search: words and meaning, fused) built.
 - 2026-12-22: Research Lab R3 (grounded questions with checked citations) built.
 - 2026-12-23: Research Lab R4a (study materials from whole sources, with checked citations) built.
+- 2026-12-24: Research Lab R4b (flashcards and quizzes from a notebook's sources, each linked to its passage) built.

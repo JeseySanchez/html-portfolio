@@ -251,6 +251,54 @@ test.describe('research lab', () => {
     await expect(page.getByRole('link', { name: 'Study materials' })).toHaveAttribute('href', /\/notebooks\/[0-9a-f-]+\/materials$/);
   });
 
+  test('the notebook links to its cards and quizzes', async ({ page }) => {
+    await page.goto('/design/research?view=notebook');
+    await expect(page.getByRole('link', { name: 'Cards and quizzes' })).toHaveAttribute('href', /\/notebooks\/[0-9a-f-]+\/practice$/);
+  });
+
+  test('chooses cards or a quiz and what they read', async ({ page }) => {
+    await page.goto('/design/research?view=practice');
+    await expect(page.getByRole('button', { name: 'Make flashcards' })).toBeEnabled();
+    await page.getByText('Quiz', { exact: true }).click();
+    const make = page.getByRole('button', { name: 'Make a quiz' });
+    await expect(make).toBeEnabled();
+    await expect(page.getByText('Reads about 102 pages in full, of the 200 pages one set can read.')).toBeVisible();
+    for (const name of [/Molecular biology/, /Week 3/, /Osmosis, in my own words/]) await page.getByRole('checkbox', { name }).uncheck();
+    await expect(make).toBeDisabled();
+    await expect(page.getByText('Choose at least one source.')).toBeVisible();
+  });
+
+  test('lists cards with the passage each came from, and quizzes with their scores', async ({ page }) => {
+    await page.goto('/design/research?view=practice');
+    const cards = page.getByRole('region', { name: 'Flashcards' });
+    await expect(cards.getByRole('article')).toHaveCount(3);
+    const first = cards.getByRole('article').first();
+    await expect(first.getByText('Molecular biology of the cell, chapter 11')).toBeVisible();
+    await expect(first.getByRole('link', { name: 'Open at this passage' })).toHaveAttribute('href', /\/sources\/[0-9a-f-]+\?at=\d+&len=\d+$/);
+    await expect(cards.getByText('This source was removed from the notebook.')).toBeVisible();
+    await expect(cards.getByRole('link', { name: 'Review these cards' })).toHaveAttribute('href', /\/flashcards\/review\?notebook=[0-9a-f-]+$/);
+    const quizzes = page.getByRole('region', { name: 'Quizzes' });
+    await expect(quizzes.getByRole('link', { name: 'Check your understanding: Membrane transport' })).toHaveAttribute('href', /\/assessments\/[0-9a-f-]+$/);
+    await expect(quizzes.getByText('Best 80%')).toBeVisible();
+    await expect(quizzes.getByText('In progress')).toBeVisible();
+  });
+
+  test('shows a set being written, one that failed, and why making is off', async ({ page }) => {
+    await page.goto('/design/research?view=practice-writing');
+    await expect(page.getByText('We couldn’t write a good quiz from these sources this time. Please try again.')).toBeVisible();
+    await expect(page.getByRole('progressbar', { name: 'Flashcards progress' })).toBeVisible();
+    // Cards are being written, so the maker opens on the quiz, which can be tried again.
+    await expect(page.getByRole('button', { name: 'Make a quiz' })).toBeEnabled();
+    await page.getByRole('radio', { name: /^Flashcards/ }).check();
+    await expect(page.getByRole('button', { name: 'Make flashcards' })).toBeDisabled();
+    await expect(page.getByText('Your cards are being written.')).toBeVisible();
+    await page.goto('/design/research?view=practice-unavailable');
+    await expect(page.getByRole('button', { name: 'Make flashcards' })).toBeDisabled();
+    await expect(page.getByText('Making cards and quizzes isn’t available right now.')).toBeVisible();
+    await page.goto('/design/research?view=practice-none');
+    await expect(page.getByRole('heading', { name: 'No sources ready yet' })).toBeVisible();
+  });
+
   test('the notebook links to its questions', async ({ page }) => {
     await page.goto('/design/research?view=notebook');
     await expect(page.getByRole('link', { name: 'Ask your sources' })).toHaveAttribute('href', /\/notebooks\/[0-9a-f-]+\/ask$/);
@@ -268,6 +316,10 @@ test.describe('research lab', () => {
     ['material-mindmap', 'dark'],
     ['material-writing', 'light'],
     ['material-failed', 'light'],
+    ['practice', 'light'],
+    ['practice', 'dark'],
+    ['practice-writing', 'light'],
+    ['practice-none', 'dark'],
     ['', 'light'],
     ['search', 'light'],
     ['search', 'dark'],
