@@ -20,4 +20,4 @@ export type { NextMovesView } from './next-moves';
 export * as homeService from './home';
 export type { HomeView } from './home';
 export * as researchService from './research';
-export type { NotebooksView, NotebookView, SourceRowView, ReaderView, SourceDisplayStatus } from './research';
+export type { NotebooksView, NotebookView, SourceRowView, ReaderView, SourceDisplayStatus, SearchResponse, SearchResult, MeaningNote } from './research';

@@ -130,7 +130,7 @@ export const TABLE_COLUMNS = {
   notebooks: ['id', 'user_id', 'title', 'description', 'created_at', 'updated_at'],
   sources: ['id', 'notebook_id', 'user_id', 'kind', 'title', 'file_name', 'storage_path', 'bytes', 'sha256', 'status', 'error', 'meta', 'created_at', 'updated_at', 'ready_at'],
   source_texts: ['source_id', 'user_id', 'text', 'parts', 'outline'],
-  document_chunks: ['id', 'source_id', 'user_id', 'ordinal', 'text', 'token_count', 'page_start', 'page_end', 'heading_path', 'char_start', 'char_end'],
+  document_chunks: ['id', 'source_id', 'user_id', 'ordinal', 'text', 'token_count', 'page_start', 'page_end', 'heading_path', 'char_start', 'char_end', 'notebook_id', 'tsv', 'embedding', 'embedding_model'],
   conversations: ['id', 'user_id', 'kind', 'context_type', 'lesson_id', 'path_id', 'title', 'created_at', 'updated_at'],
   messages: [
     'id',

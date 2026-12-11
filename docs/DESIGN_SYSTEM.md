@@ -135,6 +135,11 @@ panel: full screen on phones, a 27rem right column on large screens with the pag
 - The reader shows extracted text in the lesson reading style, one page or section at a time, with the
   pager above and below and the contents beside it (after the text on phones). A cited passage is a
   highlighter mark that is scrolled to and focused.
-- Review page: `/design/research` (`?view=empty|processing|notebook|reader|pending-reader`), checked with axe
-  in light and dark.
+- Search sits under the notebook title, above the sources, once a source is ready. Results are a plain
+  ruled list: source and place (page, section path) on one line, the snippet in reading size with the
+  search words marked, then "Open at this passage" and what matched ("Matches your words", "Close in
+  meaning"). Passages that matched by meaning only have no marks. One muted line under the heading says
+  whether meaning was used, and if not, why. Errors are a notice in place of the results.
+- Review page: `/design/research` (`?view=empty|processing|notebook|reader|pending-reader|search|search-words|search-none|search-error`),
+  checked with axe in light and dark.
 

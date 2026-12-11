@@ -11,7 +11,12 @@ export type AiFeature =
   | 'assessment_generation'
   | 'short_answer_grading'
   | 'flashcard_generation'
-  | 'tutor_signal_classifier';
+  | 'tutor_signal_classifier'
+  | 'source_embedding'
+  | 'search_query_embedding';
+
+/** Features served by a text model (embeddings have their own adapter). */
+export type TextFeature = Exclude<AiFeature, 'source_embedding' | 'search_query_embedding'>;
 
 export interface ChatTurn {
   /**
@@ -83,7 +88,7 @@ export class AiError extends Error {
 }
 
 export interface StructuredRequest<S extends z.ZodType> {
-  feature: AiFeature;
+  feature: TextFeature;
   promptId: string;
   promptVersion: number;
   payload: PromptPayload;
@@ -92,7 +97,7 @@ export interface StructuredRequest<S extends z.ZodType> {
 }
 
 export interface TextStreamRequest {
-  feature: AiFeature;
+  feature: TextFeature;
   promptId: string;
   promptVersion: number;
   payload: PromptPayload;
@@ -109,4 +114,15 @@ export interface TextModel {
   generateStructured<S extends z.ZodType>(req: StructuredRequest<S>): Promise<{ data: z.infer<S>; record: AiRequestRecord }>;
   /** Streams text deltas. The final record is delivered to the observer when the stream ends. */
   streamText(req: TextStreamRequest): AsyncIterable<string>;
+}
+
+export type EmbeddingInputType = 'document' | 'query';
+
+/** Turns text into vectors for retrieval. Adapters report usage to their observer, like TextModel. */
+export interface Embedder {
+  readonly provider: string;
+  readonly model: string;
+  readonly dimensions: number;
+  /** One vector per input, in order. Throws AiError on failure. */
+  embed(texts: string[], inputType: EmbeddingInputType, feature: AiFeature): Promise<{ vectors: number[][]; tokens: number }>;
 }

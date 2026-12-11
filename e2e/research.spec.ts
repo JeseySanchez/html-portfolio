@@ -63,8 +63,47 @@ test.describe('research lab', () => {
     await expect(page.getByText('This source is still being processed.', { exact: false })).toBeVisible();
   });
 
+  test('shows search results that open at their passage', async ({ page }) => {
+    await page.goto('/design/research?view=search');
+    const box = page.getByRole('searchbox', { name: 'Search this notebook' });
+    await expect(box).toHaveValue('how does water cross a membrane');
+    const results = page.getByRole('region', { name: /passages for/ });
+    await expect(results.getByRole('heading', { level: 2 })).toHaveText('4 passages for “how does water cross a membrane”');
+    await expect(results.getByText('Matching words and meaning.')).toBeVisible();
+    const items = results.getByRole('listitem');
+    await expect(items).toHaveCount(4);
+    await expect(items.first().locator('mark').first()).toHaveText(/water/i);
+    await expect(items.nth(1).getByText('Page 14. Membrane transport › Osmosis')).toBeVisible();
+    await expect(items.nth(2).getByText('Close in meaning')).toBeVisible();
+    await expect(items.nth(2).locator('mark')).toHaveCount(0);
+    await expect(items.first().getByRole('link', { name: 'Open at this passage' })).toHaveAttribute('href', /\/sources\/[0-9a-f-]+\?at=\d+&len=\d+$/);
+    await expect(page.getByRole('link', { name: 'Clear search' })).toBeVisible();
+
+    await page.goto('/design/research?view=search-words');
+    await expect(page.getByText(/Matching words only: search by meaning isn’t set up/)).toBeVisible();
+    await expect(page.getByRole('region', { name: /passages for/ }).getByRole('listitem')).toHaveCount(3);
+
+    await page.goto('/design/research?view=search-none');
+    await expect(page.getByRole('heading', { name: 'No passages found' })).toBeVisible();
+    await expect(page.getByText('Nothing in this notebook matches “mitochondrial DNA”')).toBeVisible();
+
+    await page.goto('/design/research?view=search-error');
+    await expect(page.getByRole('alert').filter({ hasText: 'This search didn’t run' })).toContainText('Wait a minute');
+  });
+
+  test('searching from the box goes to the results', async ({ page }) => {
+    await page.goto('/design/research?view=notebook');
+    const box = page.getByRole('searchbox', { name: 'Search this notebook' });
+    await box.fill('osmosis');
+    await box.press('Enter');
+    await expect(page).toHaveURL(/\/design\/research\?q=osmosis$/);
+  });
+
   for (const [view, scheme] of [
     ['', 'light'],
+    ['search', 'light'],
+    ['search', 'dark'],
+    ['search-error', 'light'],
     ['processing', 'light'],
     ['notebook', 'dark'],
     ['reader', 'light'],

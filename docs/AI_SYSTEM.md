@@ -42,6 +42,7 @@ interface SpeechModel { tts(...): Promise<Audio>; stt(...): Promise<Transcript> 
 | Short-answer grading | `claude-opus-5-5` | medium | structured output (score, rubric hits, feedback) |
 | Flashcard generation | `claude-opus-5-5` | low | structured output |
 | Tutor-signal classifier, titles, summaries | `claude-opus-5-5` | low | structured output, async |
+| Source and query embeddings (R2, D-035) | Voyage `voyage-4`, 1024 dimensions | n/a | `source_embedding` (worker, batched) and `search_query_embedding` (per search); cost in the ledger |
 | Grounded research answers (P3) | `claude-opus-5-5` | medium | `document`/`search_result` blocks with **citations enabled** |
 
 `claude-opus-5-5` is the default everywhere until there's evidence otherwise. Moving high-volume,

@@ -351,3 +351,28 @@ Architecture Decision Records (lightweight). Status values: **Proposed** (awaiti
 - **Libraries:** `unpdf` (MIT, pdf.js, no native dependencies) and `mammoth` (BSD-2), loaded lazily and only by
   the worker's job handlers.
 
+### D-035: Notebook search fuses Postgres word search with exact Voyage vector search
+- **Status:** Accepted (R2, 2026-12-21). Within Q6 (Voyage AI for embeddings) and RESEARCH_LAB_PLAN C.
+- **Words:** a stored, generated `tsvector` (English configuration) on every chunk with a GIN index;
+  the learner's text goes through `websearch_to_tsquery` (quotes, `OR` and `-word` work; nothing is
+  executed), ranked with `ts_rank_cd`.
+- **Meaning:** `voyage-4` at 1024 dimensions (`VOYAGE_MODEL` can change it; vectors record their model, and
+  the worker re-indexes when it changes). Passages are sent with their heading path as `input_type:
+  document`; the search text as `query`. Requests are packed to at most 64 inputs and about 8k
+  estimated tokens, so they also suit Voyage's low limits for accounts without a payment method.
+- **No approximate index yet.** Search is always within one notebook (at most 50 sources, a few
+  thousand passages), so an exact cosine scan filtered by `notebook_id` is fast and has perfect recall.
+  An HNSW index arrives with search across notebooks. Chunks carry `notebook_id` so both searches filter
+  without a join.
+- **Fusion:** reciprocal rank fusion (k = 60) over the top 40 of each list; 20 results. Each result says
+  whether it matched the words, the meaning or both, and links to the source at the snippet
+  (`?at=&len=`). Snippets and highlights come from the passage text in the domain layer (a light English
+  stem, so "membranes" highlights for "membrane").
+- **Indexing:** a `source.embed` job after ingest (up to 8 attempts; vectors already saved are kept), billed
+  to the learner through the AI ledger (`source_embedding`, `search_query_embedding`). It stops at the
+  monthly budget; the worker's start-up backfill queues any ready source still missing vectors.
+- **Degrades to words, never fails:** with no key, a source not yet indexed, the budget spent or Voyage
+  unavailable, search matches words and says why. The `research_search` rate limit allows bursts of 30, then
+  10 a minute.
+- **Key:** `VOYAGE_API_KEY` lives in the server and worker environment only; the browser never calls Voyage.
+

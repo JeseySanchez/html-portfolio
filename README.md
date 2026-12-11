@@ -27,12 +27,13 @@ supabase start                       # Postgres, Auth, Mailpit; applies supabase
 cp apps/web/.env.example apps/web/.env.local
 # fill NEXT_PUBLIC_SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY from `supabase status`
 # optional: ANTHROPIC_API_KEY to enable AI features (server-only; never prefix it with NEXT_PUBLIC_)
+# optional: VOYAGE_API_KEY for Research Lab search by meaning (server-only; without it search matches words)
 pnpm dev                             # web app (http://localhost:3000) + background worker; sign-in emails at http://127.0.0.1:54324
 ```
 
 `pnpm dev` runs two processes: the Next.js app and `apps/worker`, which picks up queued jobs such as
 learning-path generation. The worker reads `apps/web/.env.local`. In production run it separately with
-`pnpm worker` (settings: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_URL` (or `NEXT_PUBLIC_SUPABASE_URL`) for Research Lab files, optional `WORKER_CONCURRENCY`, `WORKER_POLL_MS`).
+`pnpm worker` (settings: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_URL` (or `NEXT_PUBLIC_SUPABASE_URL`) for Research Lab files, `VOYAGE_API_KEY` (and optional `VOYAGE_MODEL`) for search by meaning, optional `WORKER_CONCURRENCY`, `WORKER_POLL_MS`).
 Without an Anthropic key, path planning is hidden in the app and the worker leaves AI jobs queued.
 
 ## Checks

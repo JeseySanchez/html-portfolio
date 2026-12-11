@@ -1,5 +1,5 @@
 import 'server-only';
-import { AnthropicTextModel } from '@lumen/ai';
+import { AnthropicTextModel, VOYAGE_DEFAULT_MODEL, VoyageEmbedder } from '@lumen/ai';
 import { SupabaseBlobStore, type ServiceContext } from '@lumen/core';
 import { db } from './db';
 import { env } from './env';
@@ -14,12 +14,15 @@ function blobStore() {
 }
 
 export function serviceContext(): ServiceContext {
-  const apiKey = env().ANTHROPIC_API_KEY;
+  const { ANTHROPIC_API_KEY: apiKey, VOYAGE_API_KEY: voyageKey, VOYAGE_MODEL } = env();
+  const model = VOYAGE_MODEL ?? VOYAGE_DEFAULT_MODEL;
   return {
     blobs: blobStore(),
     db: db(),
     createTextModel: apiKey ? (observer) => new AnthropicTextModel({ apiKey, observer }) : null,
     now: () => new Date(),
+    // Query embeddings for search by meaning; the key stays on the server.
+    embedder: voyageKey ? { model, create: (observer) => new VoyageEmbedder({ apiKey: voyageKey, model, observer }) } : null,
   };
 }
 

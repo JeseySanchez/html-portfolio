@@ -1,4 +1,4 @@
-import type { AiFeature, Effort } from './types';
+import type { TextFeature, Effort } from './types';
 
 export interface FeatureRoute {
   model: string;
@@ -10,7 +10,7 @@ export interface FeatureRoute {
  * Per-feature model routing (docs/AI_SYSTEM.md §1.1, decision D-011). Every feature uses
  * claude-opus-5-5 until evals justify a change. Changing a model is a config edit, not a code change.
  */
-export const FEATURE_ROUTES: Record<AiFeature, FeatureRoute> = {
+export const FEATURE_ROUTES: Record<TextFeature, FeatureRoute> = {
   goal_refinement: { model: 'claude-opus-5-5', effort: 'low', maxTokens: 4_000 },
   curriculum_generation: { model: 'claude-opus-5-5', effort: 'high', maxTokens: 32_000 },
   lesson_generation: { model: 'claude-opus-5-5', effort: 'medium', maxTokens: 16_000 },

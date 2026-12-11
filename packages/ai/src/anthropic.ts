@@ -6,6 +6,7 @@ import { estimateCostUsd } from './pricing';
 import {
   AiError,
   type AiFeature,
+  type TextFeature,
   type AiObserver,
   type AiRequestRecord,
   type AiUsage,
@@ -21,7 +22,7 @@ const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 export interface AnthropicTextModelOptions {
   apiKey: string;
   observer?: AiObserver;
-  routes?: Record<AiFeature, FeatureRoute>;
+  routes?: Record<TextFeature, FeatureRoute>;
   /** Injected in tests only. */
   client?: Anthropic;
 }
@@ -31,7 +32,7 @@ type FinalMessage = Anthropic.Beta.Messages.BetaMessage;
 export class AnthropicTextModel implements TextModel {
   readonly provider = 'anthropic';
   private readonly client: Anthropic;
-  private readonly routes: Record<AiFeature, FeatureRoute>;
+  private readonly routes: Record<TextFeature, FeatureRoute>;
   private readonly observer: AiObserver | undefined;
 
   constructor(options: AnthropicTextModelOptions) {

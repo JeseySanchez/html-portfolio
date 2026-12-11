@@ -1,11 +1,14 @@
-import { asSystem, research } from '@lumen/db';
+import { asSystem, jobs, research, type Tx } from '@lumen/db';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { CHUNKING, RESEARCH, assemble, buildParts, chunkText, contentMatchesKind, sniffKind, type SourceKind } from '../domain/research';
+import { CHUNKING, RESEARCH, assemble, buildParts, chunkText, contentMatchesKind, embeddingInput, estimateTokens, packBatches, sniffKind, type SourceKind } from '../domain/research';
 import { countWords } from '../domain/lessons';
 import { ExtractionError, extract } from '../ingest/extract';
 import { JobError, type JobHandler } from '../jobs/runner';
 import { StorageError } from '../storage';
+import { ServiceError, type ServiceContext } from './context';
+import { assertWithinBudget, ledgerObserver } from './ai-usage';
+import { EMBED_JOB } from './research';
 
 /**
  * Worker handlers for the Research Lab (R1, D-034). Kept apart from `research.ts` so the web app
@@ -78,7 +81,9 @@ export const ingestSourceJob: JobHandler = async ({ ctx, job, progress }) => {
       // The source may have been removed while we worked; the insert would then fail on its foreign key.
       const still = await research.getSourceById(tx, sourceId);
       if (!still) return false;
-      return research.saveIngest(tx, { sourceId, userId: source.user_id, sha256, text: doc.text, parts, outline: doc.outline, meta, chunks });
+      const ok = await research.saveIngest(tx, { sourceId, userId: source.user_id, notebookId: source.notebook_id, sha256, text: doc.text, parts, outline: doc.outline, meta, chunks });
+      if (ok) await enqueueEmbed(ctx, tx, source.user_id, sourceId);
+      return ok;
     });
     return saved ? { chunks: chunks.length, chars: doc.text.length } : { skipped: 'source_gone' };
   } catch (error) {
@@ -108,3 +113,78 @@ export const purgeStorageJob: JobHandler = async ({ ctx, job }) => {
   }
   return { removed: paths.length, folder };
 };
+
+const embedPayload = z.object({ sourceId: z.uuid() });
+
+/** Queues search-by-meaning indexing for a source. No-op when no embedding model is configured. */
+async function enqueueEmbed(ctx: ServiceContext, tx: Tx, userId: string, sourceId: string, key?: string) {
+  if (!ctx.embedder) return;
+  await jobs.enqueueJob(tx, {
+    userId,
+    kind: EMBED_JOB,
+    payload: { sourceId },
+    idempotencyKey: key ?? `embed:${sourceId}:${ctx.embedder.model}`,
+    // Low provider rate limits make retries common; every attempt keeps the vectors already saved.
+    maxAttempts: 8,
+    targetId: sourceId,
+  });
+}
+
+/**
+ * Embeds a ready source's passages so they can be found by meaning (R2, D-035). Billed to the
+ * learner like any AI request. Stops quietly at the monthly budget: the source stays searchable
+ * by its words, and the worker's backfill finishes it later.
+ */
+export const embedSourceJob: JobHandler = async ({ ctx, job, progress, cancelled }) => {
+  const parsed = embedPayload.safeParse(job.payload);
+  if (!parsed.success || !job.user_id) throw new JobError('This request is invalid.', false, 'bad embed payload');
+  if (!ctx.embedder) throw new JobError('Search by meaning isn’t set up on this server.', false, 'worker has no embedder');
+  const { sourceId } = parsed.data;
+  const source = await asSystem(ctx.db, (tx) => research.getSourceById(tx, sourceId));
+  if (!source || source.user_id !== job.user_id) return { skipped: 'source_gone' };
+  if (source.status !== 'ready') return { skipped: 'not_ready' };
+
+  const { model } = ctx.embedder;
+  const embedder = ctx.embedder.create(ledgerObserver(ctx, source.user_id));
+  let embedded = 0;
+  for (;;) {
+    if (await cancelled()) return { cancelled: true, embedded };
+    try {
+      await assertWithinBudget(ctx, source.user_id);
+    } catch (error) {
+      if (error instanceof ServiceError && error.code === 'quota_exceeded') return { skipped: 'over_budget', embedded };
+      throw error;
+    }
+    const pending = await asSystem(ctx.db, (tx) => research.chunksToEmbed(tx, sourceId, model, 256));
+    if (pending.length === 0) break;
+    for (const batch of packBatches(pending, (c) => estimateTokens(embeddingInput(c)))) {
+      const { vectors } = await embedder.embed(batch.map(embeddingInput), 'document', 'source_embedding');
+      await asSystem(ctx.db, (tx) => research.saveEmbeddings(tx, model, batch.map((c, i) => ({ id: c.id, vector: vectors[i]! }))));
+      embedded += batch.length;
+    }
+    await progress(50, 'Indexing passages for search');
+  }
+  return { embedded, model };
+};
+
+/**
+ * Queues indexing for ready sources that have passages without vectors from the current model:
+ * sources added before an embedding key was set, after a model change, or stopped by the budget.
+ * Run by the worker at start-up. Skips sources whose indexing is already queued or running.
+ */
+export async function enqueueMissingEmbeddings(ctx: ServiceContext, limit = 500): Promise<number> {
+  const embedder = ctx.embedder;
+  if (!embedder) return 0;
+  const day = ctx.now().toISOString().slice(0, 10);
+  return asSystem(ctx.db, async (tx) => {
+    const sources = await research.sourcesNeedingEmbeddings(tx, embedder.model, limit);
+    let queued = 0;
+    for (const s of sources) {
+      const latest = await jobs.latestJobForTarget(tx, s.user_id, EMBED_JOB, s.id);
+      if (latest && (latest.status === 'queued' || latest.status === 'running')) continue;
+      await enqueueEmbed(ctx, tx, s.user_id, s.id, `embed:${s.id}:${embedder.model}:backfill:${day}`);
+      queued++;
+    }
+    return queued;
+  });
+}

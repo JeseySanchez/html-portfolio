@@ -461,3 +461,144 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`;
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Search (R2, D-035): words and meaning, fused by reciprocal rank.
+
+export const SEARCH = {
+  minQueryChars: 2,
+  maxQueryChars: 300,
+  /** Candidates taken from each list before fusion. */
+  perListLimit: 40,
+  /** Results shown. */
+  resultLimit: 20,
+  /** Reciprocal rank fusion constant (the usual 60: dampens the gap between first and tenth place). */
+  rrfK: 60,
+  snippetChars: 280,
+  /** Inputs and estimated tokens per embedding request. Small enough to suit low rate limits. */
+  embedInputsPerRequest: 64,
+  embedTokensPerRequest: 8_000,
+} as const;
+
+export type MatchKind = 'words' | 'meaning';
+
+export interface FusedHit {
+  id: string;
+  score: number;
+  matchedBy: MatchKind[];
+}
+
+/**
+ * Reciprocal rank fusion: each list adds 1 / (k + rank) for every passage it found. A passage found
+ * by both words and meaning outranks one found by either alone at the same place.
+ */
+export function fuseRankings(lists: Partial<Record<MatchKind, { id: string; rank: number }[]>>, k: number = SEARCH.rrfK): FusedHit[] {
+  const byId = new Map<string, FusedHit>();
+  for (const kind of ['words', 'meaning'] as const) {
+    for (const hit of lists[kind] ?? []) {
+      const entry = byId.get(hit.id) ?? { id: hit.id, score: 0, matchedBy: [] };
+      entry.score += 1 / (k + hit.rank);
+      if (!entry.matchedBy.includes(kind)) entry.matchedBy.push(kind);
+      byId.set(hit.id, entry);
+    }
+  }
+  return [...byId.values()].sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
+}
+
+const STOPWORDS = new Set(
+  'a an and are as at be but by for from has have how i if in into is it its of on or that the their them then there these they this to was were what when where which who why will with you your does do did can not no'.split(' '),
+);
+
+/** The learner's search words, lower-cased, without common words, for highlighting. */
+export function queryTerms(query: string): string[] {
+  const words = query.toLowerCase().normalize('NFKC').match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)?/gu) ?? [];
+  const out: string[] = [];
+  for (const w of words) {
+    const word = w.replace(/['’]s$/, '');
+    if (word.length < 2 || STOPWORDS.has(word) || out.includes(word)) continue;
+    out.push(word);
+  }
+  return out.slice(0, 12);
+}
+
+/** A rough English stem, so "membranes" highlights for "membrane" and "crossing" for "cross". */
+export function stem(word: string): string {
+  const w = word.toLowerCase();
+  if (w.length <= 4) return w;
+  for (const suffix of ['ations', 'ation', 'ings', 'ing', 'ies', 'ied', 'ers', 'er', 'es', 'ed', 'ly', 's']) {
+    if (suffix === 's' && /(ss|us|is)$/.test(w)) continue;
+    if (w.endsWith(suffix) && w.length - suffix.length >= 3) return w.slice(0, -suffix.length);
+  }
+  return w;
+}
+
+export interface Snippet {
+  text: string;
+  /** Offset of `text` inside the passage. */
+  start: number;
+  /** Ranges inside `text` to highlight. */
+  highlights: { start: number; end: number }[];
+  leadingEllipsis: boolean;
+  trailingEllipsis: boolean;
+}
+
+/**
+ * The part of a passage that best shows why it matched: the window with the most distinct search
+ * words, cut at word boundaries. With no word matches (a match by meaning), the passage opening.
+ */
+export function buildSnippet(passage: string, terms: string[], maxChars: number = SEARCH.snippetChars): Snippet {
+  const stems = terms.map(stem);
+  const words = [...passage.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => ({ start: m.index, end: m.index + m[0].length, stem: stem(m[0]) }));
+  const related = (a: string, b: string) => a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a)));
+  const hits = words.filter((w) => stems.some((s) => related(w.stem, s)));
+
+  let windowStart = 0;
+  if (hits.length > 0 && passage.length > maxChars) {
+    let best = { score: -1, start: 0 };
+    for (const first of hits) {
+      const start = Math.max(0, first.start - Math.floor(maxChars * 0.25));
+      const inside = hits.filter((h) => h.start >= start && h.end <= start + maxChars);
+      const score = new Set(inside.map((h) => h.stem)).size * 10 + inside.length;
+      if (score > best.score) best = { score, start };
+    }
+    windowStart = best.start;
+  }
+  let start = windowStart;
+  let end = Math.min(passage.length, start + maxChars);
+  if (start > 0) {
+    const space = passage.indexOf(' ', start);
+    if (space !== -1 && space < start + 30) start = space + 1;
+  }
+  if (end < passage.length) {
+    const space = passage.lastIndexOf(' ', end);
+    if (space > start + maxChars / 2) end = space;
+  }
+  const text = passage.slice(start, end).replace(/\s+$/, '');
+  const highlights = hits.filter((h) => h.start >= start && h.end <= start + text.length).map((h) => ({ start: h.start - start, end: h.end - start }));
+  return { text, start, highlights, leadingEllipsis: start > 0, trailingEllipsis: start + text.length < passage.length };
+}
+
+/** What is sent to the embedding model for one passage: its heading path gives it context. */
+export function embeddingInput(passage: { text: string; heading_path: string[] }): string {
+  const path = passage.heading_path.filter(Boolean).join(' › ');
+  return path ? `${path}\n\n${passage.text}` : passage.text;
+}
+
+/** Splits inputs into requests of at most `maxInputs` items and roughly `maxTokens` tokens each. */
+export function packBatches<T>(items: T[], tokens: (item: T) => number, maxInputs: number = SEARCH.embedInputsPerRequest, maxTokens: number = SEARCH.embedTokensPerRequest): T[][] {
+  const batches: T[][] = [];
+  let current: T[] = [];
+  let total = 0;
+  for (const item of items) {
+    const t = tokens(item);
+    if (current.length > 0 && (current.length >= maxInputs || total + t > maxTokens)) {
+      batches.push(current);
+      current = [];
+      total = 0;
+    }
+    current.push(item);
+    total += t;
+  }
+  if (current.length > 0) batches.push(current);
+  return batches;
+}

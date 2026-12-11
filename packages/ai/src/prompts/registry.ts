@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { AiFeature, PromptPayload } from '../types';
+import type { TextFeature, PromptPayload } from '../types';
 
 /**
  * A versioned prompt. Persisted AI output stores `${id}@${version}` so it can be audited and
@@ -8,7 +8,7 @@ import type { AiFeature, PromptPayload } from '../types';
 export interface PromptDefinition<Input, Schema extends z.ZodType | null> {
   id: string;
   version: number;
-  feature: AiFeature;
+  feature: TextFeature;
   schema: Schema;
   build(input: Input): PromptPayload;
 }

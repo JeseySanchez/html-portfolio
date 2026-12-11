@@ -2,8 +2,8 @@ import { generateCurriculumJob, CURRICULUM_JOB } from '../services/curriculum';
 import { generateLessonJob, LESSON_JOB } from '../services/lessons';
 import { ASSESSMENT_JOB, generateAssessmentJob } from '../services/assessments';
 import { FLASHCARDS_JOB, generateFlashcardsJob } from '../services/flashcards';
-import { INGEST_JOB, PURGE_JOB } from '../services/research';
-import { ingestSourceJob, purgeStorageJob } from '../services/research-ingest';
+import { EMBED_JOB, INGEST_JOB, PURGE_JOB } from '../services/research';
+import { embedSourceJob, enqueueMissingEmbeddings, ingestSourceJob, purgeStorageJob } from '../services/research-ingest';
 import type { JobHandler } from './runner';
 
 export { JobError, runNextJob, type JobContext, type JobHandler, type RunnerOptions, type RunResult } from './runner';
@@ -16,4 +16,7 @@ export const JOB_HANDLERS: Record<string, JobHandler> = {
   [FLASHCARDS_JOB]: generateFlashcardsJob,
   [INGEST_JOB]: ingestSourceJob,
   [PURGE_JOB]: purgeStorageJob,
+  [EMBED_JOB]: embedSourceJob,
 };
+
+export { enqueueMissingEmbeddings };

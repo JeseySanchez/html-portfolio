@@ -1,3 +1,4 @@
+import { AiError } from '@lumen/ai';
 import { asSystem, asUser, jobs, ops, research, type Tx } from '@lumen/db';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -5,7 +6,13 @@ import {
   CONTENT_TYPES,
   KIND_LABELS,
   RESEARCH,
+  SEARCH,
+  buildSnippet,
+  fuseRankings,
   kindFromFileName,
+  queryTerms,
+  type MatchKind,
+  type Snippet,
   normalizeText,
   partIndexAt,
   titleFromFileName,
@@ -17,6 +24,7 @@ import { RATE_LIMITS } from '../domain/usage';
 import type { BlobStore } from '../storage';
 import { ServiceError, validationError, type ServiceContext } from './context';
 import { assertUuid } from './lessons';
+import { assertWithinBudget, ledgerObserver } from './ai-usage';
 
 /**
  * Research Lab notebooks and sources (R1, D-034). Files go from the browser straight to private
@@ -26,6 +34,7 @@ import { assertUuid } from './lessons';
 
 export const INGEST_JOB = 'source.ingest';
 export const PURGE_JOB = 'storage.purge';
+export const EMBED_JOB = 'source.embed';
 
 const NOT_FOUND = 'This notebook doesn’t exist or isn’t yours.';
 const SOURCE_NOT_FOUND = 'This source doesn’t exist or isn’t yours.';
@@ -428,4 +437,109 @@ export async function purge(ctx: ServiceContext, target: { paths?: string[]; fol
 export async function purgeLearnerFiles(ctx: ServiceContext, userId: string) {
   assertUuid(userId);
   await purge(ctx, { folder: userId });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Search (R2, D-035)
+
+/** Why a search matched words only. */
+export type MeaningNote = 'not_configured' | 'not_indexed' | 'over_budget' | 'unavailable' | null;
+
+export interface SearchResult {
+  chunkId: string;
+  sourceId: string;
+  sourceTitle: string;
+  sourceKind: SourceKind;
+  pageStart: number | null;
+  pageEnd: number | null;
+  headingPath: string[];
+  snippet: Snippet;
+  /** Offset and length in the source text of the snippet, for "Open at passage". */
+  at: number;
+  len: number;
+  matchedBy: MatchKind[];
+}
+
+export interface SearchResponse {
+  query: string;
+  results: SearchResult[];
+  /** Passages in ready sources, and how many of them can be found by meaning. */
+  coverage: { total: number; embedded: number };
+  meaning: { used: boolean; note: MeaningNote };
+}
+
+const querySchema = z
+  .string()
+  .transform((v) => v.normalize('NFKC').replace(/\s+/g, ' ').trim())
+  .pipe(
+    z
+      .string()
+      .min(SEARCH.minQueryChars, 'Type at least two letters to search.')
+      .max(SEARCH.maxQueryChars, `Keep the search under ${SEARCH.maxQueryChars} characters.`),
+  );
+
+/**
+ * Finds passages in one notebook by their words (Postgres full-text search) and, when an
+ * embedding model is configured and the notebook is indexed, by meaning; the two rankings are
+ * fused. Reads run as the learner, so row security limits them to their own sources.
+ */
+export async function searchNotebook(ctx: ServiceContext, userId: string, notebookId: string, rawQuery: string): Promise<SearchResponse> {
+  assertUuid(notebookId);
+  const parsed = querySchema.safeParse(rawQuery);
+  if (!parsed.success) throw validationError(parsed.error.issues.map((i) => ({ ...i, path: ['q'] })));
+  const query = parsed.data;
+  if (!(await ops.consumeRateLimit(ctx.db, { userId, action: 'research_search', ...RATE_LIMITS.research_search }))) {
+    throw new ServiceError('rate_limited', 'That’s a lot of searches in a short time. Wait a minute, then search again.');
+  }
+
+  const model = ctx.embedder?.model ?? null;
+  const { coverage, words } = await asUser(ctx.db, userId, async (tx) => {
+    if (!(await research.getNotebook(tx, userId, notebookId))) throw new ServiceError('not_found', NOT_FOUND);
+    return {
+      coverage: await research.embeddingCoverage(tx, notebookId, model),
+      words: await research.keywordSearch(tx, notebookId, query, SEARCH.perListLimit),
+    };
+  });
+
+  let meaningHits: { id: string; rank: number }[] = [];
+  let note: MeaningNote = null;
+  if (!ctx.embedder || !model) note = 'not_configured';
+  else if (coverage.embedded === 0) note = 'not_indexed';
+  else {
+    try {
+      await assertWithinBudget(ctx, userId);
+      const embedder = ctx.embedder.create(ledgerObserver(ctx, userId));
+      const { vectors } = await embedder.embed([query], 'query', 'search_query_embedding');
+      meaningHits = await asUser(ctx.db, userId, (tx) => research.vectorSearch(tx, notebookId, vectors[0]!, model, SEARCH.perListLimit));
+    } catch (error) {
+      if (error instanceof ServiceError && error.code === 'quota_exceeded') note = 'over_budget';
+      else if (error instanceof AiError) note = 'unavailable';
+      else throw error;
+    }
+  }
+
+  const fused = fuseRankings({ words, meaning: meaningHits }).slice(0, SEARCH.resultLimit);
+  const rows = await asUser(ctx.db, userId, (tx) => research.chunksForResults(tx, fused.map((f) => f.id)));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const terms = queryTerms(query);
+  const results: SearchResult[] = [];
+  for (const hit of fused) {
+    const row = byId.get(hit.id);
+    if (!row) continue;
+    const snippet = buildSnippet(row.text, terms);
+    results.push({
+      chunkId: row.id,
+      sourceId: row.source_id,
+      sourceTitle: row.source_title,
+      sourceKind: row.source_kind as SourceKind,
+      pageStart: row.page_start,
+      pageEnd: row.page_end,
+      headingPath: row.heading_path,
+      snippet,
+      at: row.char_start + snippet.start,
+      len: snippet.text.length,
+      matchedBy: hit.matchedBy,
+    });
+  }
+  return { query, results, coverage, meaning: { used: note === null, note } };
 }

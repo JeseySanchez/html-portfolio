@@ -1,13 +1,22 @@
 import { formatBytes } from '@lumen/core/domain';
 import Link from 'next/link';
-import type { NotebookView } from '@/lib/research-types';
+import type { NotebookView, SearchResponse } from '@/lib/research-types';
 import { DeleteNotebook, EditNotebook } from './notebook-controls';
+import { NotebookSearchForm } from './notebook-search';
+import { SearchResults } from './search-results';
 import { SourceAdder } from './source-adder';
 import { SourceList } from './source-list';
 
+export interface NotebookSearchState {
+  query: string;
+  response: SearchResponse | null;
+  error: string | null;
+}
+
 /** The notebook page (also shown by the design gallery). */
-export function NotebookBody({ view }: { view: NotebookView }) {
+export function NotebookBody({ view, search }: { view: NotebookView; search?: NotebookSearchState }) {
   const { notebook, sources, limits, usedBytes } = view;
+  const searchOff = sources.some((s) => s.status === 'ready') ? null : 'Searching starts once a source has finished processing.';
   const room = limits.sources - sources.length;
   const disabled = !view.uploadsEnabled
     ? 'Adding sources isn’t available right now: file storage isn’t set up on this server.'
@@ -29,6 +38,8 @@ export function NotebookBody({ view }: { view: NotebookView }) {
           <DeleteNotebook notebook={{ id: notebook.id, title: notebook.title, sourceCount: sources.length }} />
         </div>
       </header>
+      {sources.length > 0 && <NotebookSearchForm query={search?.query ?? ''} disabled={searchOff} />}
+      {search && (search.response || search.error) && <SearchResults response={search.response} error={search.error} />}
       <div className="grid max-w-5xl items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-labelledby="sources-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-2">

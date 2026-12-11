@@ -1,4 +1,5 @@
-import type { NotebooksView, NotebookView, ReaderView } from '@lumen/core';
+import type { NotebooksView, NotebookView, ReaderView, SearchResponse, SearchResult } from '@lumen/core';
+import { buildSnippet, queryTerms } from '@lumen/core/domain';
 import { notFound } from 'next/navigation';
 import { NotebookBody } from '@/components/research/notebook-body';
 import { NotebookList } from '@/components/research/notebook-list';
@@ -59,9 +60,31 @@ const reader: ReaderView = {
   paged: true,
 };
 
+const QUERY = 'how does water cross a membrane';
+const PASSAGES: { source: number; title: string; kind: SearchResult['sourceKind']; page: number | null; path: string[]; text: string; matchedBy: SearchResult['matchedBy'] }[] = [
+  { source: 13, title: 'Osmosis, in my own words', kind: 'text', page: null, path: [], matchedBy: ['words', 'meaning'], text: 'Osmosis is just water moving across a membrane that lets water through but not the stuff dissolved in it. Water goes towards the side that has more dissolved stuff, until both sides are balanced or the pressure stops it.' },
+  { source: 11, title: 'Molecular biology of the cell, chapter 11', kind: 'pdf', page: 14, path: ['Membrane transport', 'Osmosis'], matchedBy: ['words', 'meaning'], text: TEXT.slice(TEXT.indexOf('Osmosis is')) },
+  { source: 11, title: 'Molecular biology of the cell, chapter 11', kind: 'pdf', page: 13, path: ['Membrane transport', 'Aquaporins'], matchedBy: ['meaning'], text: 'Aquaporins are channel proteins that let H₂O molecules through in single file at a very high rate, while blocking ions, including protons. Kidney cells and plant root cells are especially rich in them.' },
+  { source: 12, title: 'Week 3 lecture notes', kind: 'docx', page: null, path: ['Passive transport'], matchedBy: ['words'], text: 'Simple diffusion needs no protein: oxygen, carbon dioxide and other small nonpolar molecules dissolve in the bilayer and cross it down their gradient. Larger or charged molecules, including most sugars and all ions, cannot cross a pure lipid membrane at a useful rate.' },
+];
+const terms = queryTerms(QUERY);
+const searchResults: SearchResult[] = PASSAGES.map((p, i) => {
+  const snippet = buildSnippet(p.text, p.matchedBy.includes('words') ? terms : []);
+  return { chunkId: id(100 + i), sourceId: id(p.source), sourceTitle: p.title, sourceKind: p.kind, pageStart: p.page, pageEnd: p.page, headingPath: p.path, snippet, at: 1200 * i + snippet.start, len: snippet.text.length, matchedBy: p.matchedBy };
+});
+const hybrid: SearchResponse = { query: QUERY, results: searchResults, coverage: { total: 61, embedded: 61 }, meaning: { used: true, note: null } };
+const wordsOnly: SearchResponse = {
+  query: QUERY,
+  results: searchResults.filter((r) => r.matchedBy.includes('words')).map((r) => ({ ...r, matchedBy: ['words'] })),
+  coverage: { total: 61, embedded: 0 },
+  meaning: { used: false, note: 'not_configured' },
+};
+const readyOnly = { ...notebook, sources: notebook.sources.filter((s) => s.status !== 'processing') };
+
 /**
  * Research Lab screens on fixed data, for visual, accessibility and interaction review:
- * ?view=list (default), ?view=empty, ?view=notebook, ?view=reader, ?view=processing.
+ * ?view=list (default), ?view=empty, ?view=notebook, ?view=reader, ?view=processing, and search:
+ * ?view=search, ?view=search-words, ?view=search-none, ?view=search-error.
  * Not served in production; buttons call the real server actions, which refuse a signed-out visitor.
  */
 export default async function ResearchDesignPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
@@ -70,7 +93,15 @@ export default async function ResearchDesignPage({ searchParams }: { searchParam
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-6 py-12">
       {view === 'notebook' ? (
-        <NotebookBody view={{ ...notebook, sources: notebook.sources.filter((s) => s.status !== 'processing') }} />
+        <NotebookBody view={readyOnly} />
+      ) : view === 'search' ? (
+        <NotebookBody view={readyOnly} search={{ query: QUERY, response: hybrid, error: null }} />
+      ) : view === 'search-words' ? (
+        <NotebookBody view={readyOnly} search={{ query: QUERY, response: wordsOnly, error: null }} />
+      ) : view === 'search-none' ? (
+        <NotebookBody view={readyOnly} search={{ query: 'mitochondrial DNA', response: { query: 'mitochondrial DNA', results: [], coverage: { total: 61, embedded: 61 }, meaning: { used: true, note: null } }, error: null }} />
+      ) : view === 'search-error' ? (
+        <NotebookBody view={readyOnly} search={{ query: 'osmosis', response: null, error: 'That’s a lot of searches in a short time. Wait a minute, then search again.' }} />
       ) : view === 'processing' ? (
         <NotebookBody view={notebook} />
       ) : view === 'reader' ? (

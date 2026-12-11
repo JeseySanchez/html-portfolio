@@ -13,6 +13,16 @@ const schema = z.object({
     .string()
     .optional()
     .transform((v) => (v ? v : undefined)),
+  /** Embeddings for Research Lab search by meaning. Without it, search matches words only. */
+  VOYAGE_API_KEY: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v : undefined)),
+  VOYAGE_MODEL: z
+    .string()
+    .regex(/^[a-z0-9.-]{3,40}$/)
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
   WORKER_ID: z.string().min(1).max(100).default(`${hostname()}-${process.pid}`),
   /** Jobs run in parallel by this process. Each AI job holds one model request open for minutes. */
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(2),

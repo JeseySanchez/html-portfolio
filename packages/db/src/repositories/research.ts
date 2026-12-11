@@ -184,7 +184,7 @@ export interface ChunkInput {
 /** Stores the result of ingesting a source, replacing any earlier result, and marks it ready. */
 export async function saveIngest(
   db: Executor,
-  input: { sourceId: string; userId: string; sha256: string; text: string; parts: unknown; outline: unknown; meta: Record<string, unknown>; chunks: ChunkInput[] },
+  input: { sourceId: string; userId: string; notebookId: string; sha256: string; text: string; parts: unknown; outline: unknown; meta: Record<string, unknown>; chunks: ChunkInput[] },
 ) {
   await db.deleteFrom('document_chunks').where('source_id', '=', input.sourceId).execute();
   await db.deleteFrom('source_texts').where('source_id', '=', input.sourceId).execute();
@@ -199,6 +199,7 @@ export async function saveIngest(
         input.chunks.slice(i, i + 200).map((c) => ({
           source_id: input.sourceId,
           user_id: input.userId,
+          notebook_id: input.notebookId,
           ordinal: c.ordinal,
           text: c.text,
           token_count: c.tokenCount,
@@ -263,4 +264,116 @@ export async function userStoragePaths(db: Executor, userId: string) {
 /** Serialises a learner's source changes within a transaction, so limits hold under concurrency. */
 export async function lockLearner(db: Executor, userId: string) {
   await sql`select pg_advisory_xact_lock(hashtextextended(${`research:${userId}`}, 0))`.execute(db);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Search (R2, D-035)
+
+/** Chunks of a source still without an embedding from `model`, in order. */
+export async function chunksToEmbed(db: Executor, sourceId: string, model: string, limit: number) {
+  return db
+    .selectFrom('document_chunks')
+    .select(['id', 'text', 'heading_path'])
+    .where('source_id', '=', sourceId)
+    .where((eb) => eb.or([eb('embedding', 'is', null), eb('embedding_model', '!=', model)]))
+    .orderBy('ordinal')
+    .limit(limit)
+    .execute();
+}
+
+export async function saveEmbeddings(db: Executor, model: string, rows: { id: string; vector: number[] }[]) {
+  for (const row of rows) {
+    await db
+      .updateTable('document_chunks')
+      .set({ embedding: `[${row.vector.join(',')}]`, embedding_model: model })
+      .where('id', '=', row.id)
+      .execute();
+  }
+}
+
+/** Ready sources with chunks that lack an embedding from `model` (for the worker's backfill). */
+export async function sourcesNeedingEmbeddings(db: Executor, model: string, limit: number) {
+  return db
+    .selectFrom('sources')
+    .select(['sources.id', 'sources.user_id'])
+    .where('sources.status', '=', 'ready')
+    .where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom('document_chunks')
+          .select('document_chunks.id')
+          .whereRef('document_chunks.source_id', '=', 'sources.id')
+          .where((e) => e.or([e('document_chunks.embedding', 'is', null), e('document_chunks.embedding_model', '!=', model)])),
+      ),
+    )
+    .limit(limit)
+    .execute();
+}
+
+/** How many of a notebook's ready chunks can be found by meaning with `model`. */
+export async function embeddingCoverage(db: Executor, notebookId: string, model: string | null) {
+  const row = await db
+    .selectFrom('document_chunks')
+    .innerJoin('sources', 'sources.id', 'document_chunks.source_id')
+    .select((eb) => [
+      eb.fn.countAll<string>().as('total'),
+      eb.fn.count<string>('document_chunks.id').filterWhere('document_chunks.embedding_model', '=', model ?? '').as('embedded'),
+    ])
+    .where('document_chunks.notebook_id', '=', notebookId)
+    .where('sources.status', '=', 'ready')
+    .executeTakeFirstOrThrow();
+  return { total: Number(row.total), embedded: Number(row.embedded) };
+}
+
+export interface SearchHit {
+  id: string;
+  rank: number;
+}
+
+/** Best word matches in a notebook (English stemming; the learner's words are parsed, never executed). */
+export async function keywordSearch(db: Executor, notebookId: string, query: string, limit: number): Promise<SearchHit[]> {
+  const { rows } = await sql<{ id: string }>`
+    select c.id
+    from public.document_chunks c
+    join public.sources s on s.id = c.source_id and s.status = 'ready'
+    where c.notebook_id = ${notebookId}
+      and c.tsv @@ websearch_to_tsquery('english', ${query})
+    order by ts_rank_cd(c.tsv, websearch_to_tsquery('english', ${query}), 32) desc, c.id
+    limit ${limit}`.execute(db);
+  return rows.map((r, i) => ({ id: r.id, rank: i + 1 }));
+}
+
+/** Nearest passages by cosine distance, exact within the notebook. */
+export async function vectorSearch(db: Executor, notebookId: string, vector: number[], model: string, limit: number): Promise<SearchHit[]> {
+  const literal = `[${vector.join(',')}]`;
+  const { rows } = await sql<{ id: string }>`
+    select c.id
+    from public.document_chunks c
+    join public.sources s on s.id = c.source_id and s.status = 'ready'
+    where c.notebook_id = ${notebookId}
+      and c.embedding_model = ${model}
+      and c.embedding is not null
+    order by c.embedding operator(extensions.<=>) ${literal}::extensions.vector, c.id
+    limit ${limit}`.execute(db);
+  return rows.map((r, i) => ({ id: r.id, rank: i + 1 }));
+}
+
+export async function chunksForResults(db: Executor, ids: string[]) {
+  if (ids.length === 0) return [];
+  return db
+    .selectFrom('document_chunks')
+    .innerJoin('sources', 'sources.id', 'document_chunks.source_id')
+    .select([
+      'document_chunks.id',
+      'document_chunks.source_id',
+      'document_chunks.text',
+      'document_chunks.page_start',
+      'document_chunks.page_end',
+      'document_chunks.heading_path',
+      'document_chunks.char_start',
+      'sources.title as source_title',
+      'sources.kind as source_kind',
+    ])
+    .where('document_chunks.id', 'in', ids)
+    .execute();
 }

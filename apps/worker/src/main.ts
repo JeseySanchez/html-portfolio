@@ -1,6 +1,6 @@
-import { AnthropicTextModel } from '@lumen/ai';
+import { AnthropicTextModel, VOYAGE_DEFAULT_MODEL, VoyageEmbedder } from '@lumen/ai';
 import { SupabaseBlobStore, type ServiceContext } from '@lumen/core';
-import { JOB_HANDLERS } from '@lumen/core/jobs';
+import { JOB_HANDLERS, enqueueMissingEmbeddings } from '@lumen/core/jobs';
 import { createDb } from '@lumen/db';
 import pg from 'pg';
 import { loadEnv } from './env';
@@ -17,13 +17,22 @@ const storageUrl = env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
 const blobs = storageUrl && env.SUPABASE_SERVICE_ROLE_KEY ? new SupabaseBlobStore({ url: storageUrl, serviceKey: env.SUPABASE_SERVICE_ROLE_KEY, bucket: 'sources' }) : null;
 if (!blobs) log('worker.storage_disabled', { note: 'SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set; source ingestion will fail with a clear message.' });
 
+const embeddingModel = env.VOYAGE_MODEL ?? VOYAGE_DEFAULT_MODEL;
+if (!env.VOYAGE_API_KEY) log('worker.embeddings_disabled', { note: 'VOYAGE_API_KEY is not set; Research Lab search will match words only.' });
+
 const db = createDb({ connectionString: env.DATABASE_URL, max: env.WORKER_CONCURRENCY + 2 });
 const ctx: ServiceContext = {
   db,
   createTextModel: env.ANTHROPIC_API_KEY ? (observer) => new AnthropicTextModel({ apiKey: env.ANTHROPIC_API_KEY!, observer }) : null,
   now: () => new Date(),
   blobs,
+  embedder: env.VOYAGE_API_KEY ? { model: embeddingModel, create: (observer) => new VoyageEmbedder({ apiKey: env.VOYAGE_API_KEY!, model: embeddingModel, observer }) } : null,
 };
+
+// Sources added before the key was set, after a model change, or paused by a budget get indexed now.
+enqueueMissingEmbeddings(ctx)
+  .then((queued) => queued > 0 && log('worker.embeddings_backfill', { queued, model: embeddingModel }))
+  .catch((error) => log('worker.embeddings_backfill_failed', { error: String(error) }));
 
 const worker = await startWorker({
   ctx,

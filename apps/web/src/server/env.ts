@@ -8,6 +8,12 @@ const schema = z.object({
   DATABASE_URL: z.string().startsWith('postgres'),
   APP_URL: z.url().default('http://localhost:3000'),
   ANTHROPIC_API_KEY: z.string().optional().transform((v) => (v ? v : undefined)),
+  VOYAGE_API_KEY: z.string().optional().transform((v) => (v ? v : undefined)),
+  VOYAGE_MODEL: z
+    .string()
+    .regex(/^[a-z0-9.-]{3,40}$/)
+    .optional()
+    .or(z.literal('').transform(() => undefined)),
   AUTH_GOOGLE_ENABLED: z
     .enum(['true', 'false'])
     .optional()
