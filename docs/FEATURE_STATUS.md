@@ -1,6 +1,6 @@
 # Feature Status
 
-> Last updated: 2026-12-10
+> Last updated: 2026-12-20
 > Legend: ⬜ not started · 🟨 in progress · ✅ done & verified · ⚠ done with known limitations · ⛔ blocked
 
 | ID | Feature | Phase | Status | Tests | Notes / known limitations |
@@ -22,7 +22,7 @@
 | F13 | Notes & bookmarks | 2 | ⚠ | 5 unit (heading ids, input, cursor) + 4 db (RLS: private, only readable lessons, fixed quote, checks, cascade) + 4 service tests (CRUD, search, paging, ownership, draft paths, bookmarks); e2e on `/design/notes` (heading ids, quoting a selection, edit, delete confirm, notes page, axe light/dark) + redirect | Notes under each lesson (Markdown and math, optional quoted passage and section, edit, delete with confirmation); "Add note" in the lesson toolbar quotes selected text; one bookmark per lesson that remembers the section; `/notes` page with bookmarks, search, path filter and paging; included in the data export (D-028). Not built: highlights painted on the lesson text, free notes outside lessons (Research Lab), concept links. Signed-in pages not screenshot-reviewed; the UI is, at `/design/notes`. |
 | F14 | Gap detection + Next Best Action | 2b | ⚠ | 9 unit (prerequisite walk, gap kinds and thresholds, ranking scenarios, determinism, deadline pressure) + 3 service db tests (first lesson, weak prerequisite ahead of the lesson and the module test, log written once per ranking, server-only and private log, ownership) + schema/export coverage; e2e + axe on `/design/next-moves` | "Your next move" on the path page and on Home: one action with a plain reason from the learner's own results and up to three alternatives (continue a lesson, review due cards, revisit a weak prerequisite of the next lesson, practise a weak concept, take a finished module's test) (D-031). Gaps re-estimated for today on each view. Ranked sets logged with their features for tuning. Not built: diagnostic, explore and project actions, misconception gaps, dismissing a suggestion, recording whether it was followed. Signed-in pages not screenshot-reviewed; the component is, at `/design/next-moves`. |
 | F15 | Learning Home | 2b | ⚠ | 3 unit (time-zone days, rolling week, streak) + 4 service db tests (empty home, reading and finished lessons on the learner's own day, resume and path progress, streak on/off, server-only private study days) + schema/export coverage; e2e + axe (light/dark) on `/design/home` | Home shows the next move for the focus path, the lesson in progress, the last 7 days against the weekly target (meter, minutes per day, with a table for screen readers), days studied, a streak when gamification is on, cards reviewed, lessons finished, due flashcards across paths and the active paths with progress (D-032). Not built: widget show/hide/reorder, daily objectives, assessment deadlines, retention indicator, mastery summary, milestones. Study time starts counting from this release (no backfill). Signed-in Home not screenshot-reviewed; the panels are, at `/design/home`. |
-| R1 | Research Lab | 3 | ⬜ | | |
+| R1 | Research Lab: notebooks and sources | 3 | ⚠ | 12 unit (file types, normalising, PDF paragraphs, scanned detection, offsets, pages, chunk sizes, overlap, headings, reader parts) + 5 extraction (PDF pages and title, scanned and damaged PDFs, Word headings, Markdown, non-UTF-8) + 7 service db tests (notebook CRUD and ownership, PDF upload to reader passage, pasted/Word/Markdown, failures explained and retried, limits, no storage, removal with purge fallback) + schema/RLS/export coverage; e2e + axe (light/dark, desktop/mobile) on `/design/research` | Notebooks (create, edit, delete); add PDF, Word (.docx), text and Markdown files (drag and drop or picker, sent straight to private Storage with progress) or pasted text; live processing status; clear reasons for files that can't be used, with retry; reader that shows one page or section of the extracted text, an outline, and opens at a highlighted passage (`?at=&len=`); download of the original; removal of sources and notebooks with their files; export of notebooks, texts and chunk offsets; limits from D-033 (D-034). Not built: search (R2), questions and citations (R3), study materials (R4), web pages, tags and collections (R6). **Not verified against real Supabase Storage** (no Storage in the build sandbox or CI): uploads, signed links and purges are covered with an in-memory store. Signed-in pages not screenshot-reviewed; the screens are, at `/design/research`. |
 | I1 | Full intelligence & analytics | 4 | ⬜ | | |
 | S1 | Mastery Studio & portfolio | 5 | ⬜ | | |
 | E1 | Knowledge graph UI, audio, community, educators | 6 | ⬜ | | |
@@ -92,6 +92,14 @@
 2. Read a lesson for a few minutes and leave halfway: Home shows **Pick up where you left off** with how much is left (unless the next move already points there), and today's column grows.
 3. Review a few flashcards and answer a quiz: cards reviewed and the day's minutes go up; with gamification on, the streak shows 1 day.
 4. Mark the lesson read: lessons finished goes up once, and the path's progress bar moves.
+
+## How to verify R1 locally
+Needs `supabase start` (Storage) and the worker running with `SUPABASE_SERVICE_ROLE_KEY` (it reads the URL from `NEXT_PUBLIC_SUPABASE_URL` in `apps/web/.env.local`, or `SUPABASE_URL`).
+1. Open **Research**, make a notebook, and drop in a PDF with text, a .docx and a .md file: each shows upload progress, then *Waiting to be processed*, the processing stage, and finally its pages or words.
+2. Upload a scanned PDF (or rename a .txt to .pdf): it shows *Not added* with the reason and a *Try again* button.
+3. Open a ready source: one page (PDF) or section at a time, the contents list for documents with headings, and *Download original*.
+4. Add `?at=<char_start>&len=200` from a row in `document_chunks` to the source URL: the passage is highlighted and scrolled into view.
+5. Remove a source and delete the notebook: the files disappear from the `sources` bucket in Supabase Studio.
 
 ## Known gaps
 - Signed-in Playwright flows and screenshots (need Supabase Auth in CI: `supabase start` + Mailpit).

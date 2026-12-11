@@ -160,6 +160,9 @@ classifier (steps 1 and 3 below) are not built yet._
 Upload → Storage (private) → `sources` row → enqueue `source.ingest` → extract (pdf/docx/html/text)
 → normalize → structural chunking (headings/pages, ~500–800 tokens, overlap 10–15%) → embed in
 batches → `document_chunks` (text, page, heading path, char offsets, embedding) → `status=ready`.
+_R1 (D-034): built without the embedding step. The browser uploads straight to the private bucket with
+a signed URL; the worker sniffs, deduplicates, extracts (`unpdf`, `mammoth`), normalises, chunks and
+stores the normalised text (`source_texts`) that chunk offsets and the reader point into._
 
 ## 7. Security architecture (summary; details in DATABASE_SCHEMA.md §RLS and AI_SYSTEM.md §8)
 - RLS on every table holding user data; the service role is used **only** in the worker and in

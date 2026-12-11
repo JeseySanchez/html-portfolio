@@ -1,0 +1,53 @@
+import { formatBytes } from '@lumen/core/domain';
+import Link from 'next/link';
+import type { NotebookView } from '@/lib/research-types';
+import { DeleteNotebook, EditNotebook } from './notebook-controls';
+import { SourceAdder } from './source-adder';
+import { SourceList } from './source-list';
+
+/** The notebook page (also shown by the design gallery). */
+export function NotebookBody({ view }: { view: NotebookView }) {
+  const { notebook, sources, limits, usedBytes } = view;
+  const room = limits.sources - sources.length;
+  const disabled = !view.uploadsEnabled
+    ? 'Adding sources isn’t available right now: file storage isn’t set up on this server.'
+    : room <= 0
+      ? `This notebook has ${limits.sources} sources, the most it can hold. Remove one, or start another notebook.`
+      : usedBytes >= limits.learnerBytes
+        ? 'Your sources use all of your 1 GB of storage. Remove some to add more.'
+        : null;
+  return (
+    <>
+      <header className="max-w-[68ch]">
+        <Link href="/notebooks" className="text-sm text-ink-muted underline-offset-4 hover:text-ink hover:underline">
+          Research
+        </Link>
+        <h1 className="mt-1 text-[clamp(1.75rem,3.5vw,2.5rem)] font-semibold leading-tight tracking-[-0.02em]">{notebook.title}</h1>
+        {notebook.description && <p className="mt-2 text-ink-muted">{notebook.description}</p>}
+        <div className="mt-3 flex flex-wrap gap-1">
+          <EditNotebook notebook={notebook} />
+          <DeleteNotebook notebook={{ id: notebook.id, title: notebook.title, sourceCount: sources.length }} />
+        </div>
+      </header>
+      <div className="grid max-w-5xl items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <section aria-labelledby="sources-heading">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="sources-heading" className="text-lg font-semibold">
+              Sources
+            </h2>
+            <p className="text-sm text-ink-muted">
+              {sources.length} of {limits.sources}. Your storage: {formatBytes(usedBytes)} of {formatBytes(limits.learnerBytes)}.
+            </p>
+          </div>
+          <SourceList notebookId={notebook.id} sources={sources} />
+        </section>
+        <aside className="space-y-4 lg:sticky lg:top-6">
+          <SourceAdder notebookId={notebook.id} room={room} disabled={disabled} />
+          <p className="text-sm text-ink-muted">
+            Lumen reads the text in your files. Scanned PDFs (pages that are pictures) have no text to read; export them with text, or paste the text instead.
+          </p>
+        </aside>
+      </div>
+    </>
+  );
+}

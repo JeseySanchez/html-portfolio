@@ -126,3 +126,15 @@ panel: full screen on phones, a 27rem right column on large screens with the pag
   screen readers). Today is labelled "Today". With nothing yet, a sentence replaces the columns.
 - Streaks are quiet facts, never alarms: "4 days, study today to keep it", hidden when gamification is off.
 - Review page: `/design/home` (`?view=new` for a first visit), checked with axe in light and dark.
+
+## Research Lab
+- The notebook page is a list of sources with the "Add sources" panel beside it (below on phones). Each
+  source row shows what it is (type, pages or words, size), then its state in one line: a small spinner
+  with the stage while it is processed, the reason in the danger colour if it couldn't be added. Actions are
+  icon buttons with accessible names; removal always asks first.
+- The reader shows extracted text in the lesson reading style, one page or section at a time, with the
+  pager above and below and the contents beside it (after the text on phones). A cited passage is a
+  highlighter mark that is scrolled to and focused.
+- Review page: `/design/research` (`?view=empty|processing|notebook|reader|pending-reader`), checked with axe
+  in light and dark.
+

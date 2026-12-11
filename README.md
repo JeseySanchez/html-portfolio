@@ -32,7 +32,7 @@ pnpm dev                             # web app (http://localhost:3000) + backgro
 
 `pnpm dev` runs two processes: the Next.js app and `apps/worker`, which picks up queued jobs such as
 learning-path generation. The worker reads `apps/web/.env.local`. In production run it separately with
-`pnpm worker` (settings: `DATABASE_URL`, `ANTHROPIC_API_KEY`, optional `WORKER_CONCURRENCY`, `WORKER_POLL_MS`).
+`pnpm worker` (settings: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_URL` (or `NEXT_PUBLIC_SUPABASE_URL`) for Research Lab files, optional `WORKER_CONCURRENCY`, `WORKER_POLL_MS`).
 Without an Anthropic key, path planning is hidden in the app and the worker leaves AI jobs queued.
 
 ## Checks

@@ -90,6 +90,7 @@ Each milestone ends with: features verified end-to-end, tests green, responsive 
 Notebooks, uploads, ingestion pipeline, hybrid retrieval, grounded chat with validated citations,
 summaries, study-material generator, source-based flashcards, Research → Course conversion.
 Milestones R1–R6 and the open decisions: [RESEARCH_LAB_PLAN.md](RESEARCH_LAB_PLAN.md) (approved; D-033).
+R1 notebooks and sources: built (D-034). Next: R2 search (needs a Voyage API key for the worker).
 
 ### Phase 4: Full Learning Intelligence
 Misconception tracking, all 10 tutor modes, difficulty adaptation, FSRS parameter optimization,
@@ -110,3 +111,4 @@ backup/restore drills, documentation, launch checklist.
 ## Change log
 - 2026-12-10: Phase 0 documents drafted.
 - 2026-12-19: MVP features F1–F15 built; Research Lab plan drafted.
+- 2026-12-20: Research Lab R1 (notebooks, sources, ingestion, reader) built.

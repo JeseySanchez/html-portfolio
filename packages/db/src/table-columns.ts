@@ -127,6 +127,10 @@ export const TABLE_COLUMNS = {
   card_reviews: ['id', 'user_id', 'card_id', 'path_id', 'rating', 'state_before', 'due_before', 'stability_after', 'difficulty_after', 'elapsed_days', 'scheduled_days', 'duration_ms', 'reviewed_at'],
   recommendations: ['id', 'user_id', 'path_id', 'batch_id', 'rank', 'action_kind', 'target_id', 'score', 'features', 'reason', 'model_version', 'created_at'],
   study_days: ['user_id', 'day', 'reading_seconds', 'review_seconds', 'assessment_seconds', 'reviews', 'answers', 'lessons_completed', 'updated_at'],
+  notebooks: ['id', 'user_id', 'title', 'description', 'created_at', 'updated_at'],
+  sources: ['id', 'notebook_id', 'user_id', 'kind', 'title', 'file_name', 'storage_path', 'bytes', 'sha256', 'status', 'error', 'meta', 'created_at', 'updated_at', 'ready_at'],
+  source_texts: ['source_id', 'user_id', 'text', 'parts', 'outline'],
+  document_chunks: ['id', 'source_id', 'user_id', 'ordinal', 'text', 'token_count', 'page_start', 'page_end', 'heading_path', 'char_start', 'char_end'],
   conversations: ['id', 'user_id', 'kind', 'context_type', 'lesson_id', 'path_id', 'title', 'created_at', 'updated_at'],
   messages: [
     'id',

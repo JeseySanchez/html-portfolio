@@ -7,6 +7,7 @@ import {
   todayIn,
 } from '../domain';
 import { ServiceError, validationError, type ServiceContext } from './context';
+import { purgeLearnerFiles } from './research';
 
 export async function getAccountState(ctx: ServiceContext, userId: string) {
   return asUser(ctx.db, userId, async (tx) => {
@@ -122,6 +123,9 @@ export async function deleteAccount(
     return r;
   });
   try {
+    // Stored files first: once the account is gone, nothing links them to it. A failure here
+    // leaves a purge job rather than blocking the deletion.
+    await purgeLearnerFiles(ctx, userId);
     await deleteAuthUser(userId);
     await asSystem(ctx.db, async (tx) => {
       await ops.finishDataRequest(tx, request.id, { ok: true });

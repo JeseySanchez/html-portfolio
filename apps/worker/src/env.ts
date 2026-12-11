@@ -7,6 +7,12 @@ const schema = z.object({
     .string()
     .optional()
     .transform((v) => (v ? v : undefined)),
+  /** Storage for Research Lab sources. Without both, ingest jobs fail with a clear message. */
+  SUPABASE_URL: z.url().optional().or(z.literal('').transform(() => undefined)),
+  SUPABASE_SERVICE_ROLE_KEY: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v : undefined)),
   WORKER_ID: z.string().min(1).max(100).default(`${hostname()}-${process.pid}`),
   /** Jobs run in parallel by this process. Each AI job holds one model request open for minutes. */
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(2),

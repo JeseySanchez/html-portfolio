@@ -1,5 +1,5 @@
 import { AnthropicTextModel } from '@lumen/ai';
-import type { ServiceContext } from '@lumen/core';
+import { SupabaseBlobStore, type ServiceContext } from '@lumen/core';
 import { JOB_HANDLERS } from '@lumen/core/jobs';
 import { createDb } from '@lumen/db';
 import pg from 'pg';
@@ -12,11 +12,17 @@ const log = (event: string, detail: Record<string, unknown> = {}) =>
 
 if (!env.ANTHROPIC_API_KEY) log('worker.ai_disabled', { note: 'ANTHROPIC_API_KEY is not set; AI jobs will fail with a clear message.' });
 
+// The web app's .env.local names the URL NEXT_PUBLIC_SUPABASE_URL; accept it for local development.
+const storageUrl = env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
+const blobs = storageUrl && env.SUPABASE_SERVICE_ROLE_KEY ? new SupabaseBlobStore({ url: storageUrl, serviceKey: env.SUPABASE_SERVICE_ROLE_KEY, bucket: 'sources' }) : null;
+if (!blobs) log('worker.storage_disabled', { note: 'SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set; source ingestion will fail with a clear message.' });
+
 const db = createDb({ connectionString: env.DATABASE_URL, max: env.WORKER_CONCURRENCY + 2 });
 const ctx: ServiceContext = {
   db,
   createTextModel: env.ANTHROPIC_API_KEY ? (observer) => new AnthropicTextModel({ apiKey: env.ANTHROPIC_API_KEY!, observer }) : null,
   now: () => new Date(),
+  blobs,
 };
 
 const worker = await startWorker({

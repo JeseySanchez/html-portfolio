@@ -326,3 +326,28 @@ Architecture Decision Records (lightweight). Status values: **Proposed** (awaiti
 - **Scanned PDFs:** detected and explained; no OCR, so no per-page AI cost.
 - **Embeddings:** Voyage AI as approved in Q6, current general model at its default dimension, key in
   the worker's environment only.
+
+### D-034: Sources go straight to private Storage; the worker extracts, normalises and chunks them
+- **Status:** Accepted (R1, 2026-12-20). Within ARCHITECTURE §3 (Supabase Storage behind a `BlobStore`).
+- **Upload path:** the server checks the file name, size and the learner's limits, records the source
+  (`uploading`) and returns a one-time signed upload URL; the browser sends the file directly to the
+  private `sources` bucket (no 25 MB bodies through the web server), then confirms. Pasted text is stored
+  by the server. Learners have no Storage policies: only the service role and URLs it signs reach files.
+  Downloads are five-minute signed links issued after an ownership check.
+- **Processing:** one `source.ingest` job per source in the worker only: content sniffing against the
+  extension, SHA-256 duplicate check per notebook, extraction (`unpdf` for PDFs, page by page; `mammoth`
+  for .docx; UTF-8 text and Markdown), normalisation, then sentence-level units with offsets. Chunks aim
+  at ~600 estimated tokens (chars/4; max 800), break at paragraphs and at level 1–2 headings, and repeat
+  about 12% of the previous chunk. Each chunk stores page range, heading path and character offsets into
+  the stored normalised text (`source_texts`), so a citation can open the reader at the exact passage.
+- **Reader:** shows extracted text, not a rendering of the original file: one PDF page or one section
+  (≤ 12k characters) at a time, with the passage highlighted. Original files can be downloaded.
+- **Failures:** explained per source (wrong type, scanned PDF, password, too many pages, duplicate) and
+  can be retried; transient errors are retried by the job runner and the source fails only on the last attempt.
+- **Deletion:** removing a source or notebook removes its file at once; if Storage is unreachable a
+  `storage.purge` job (with no user, so it survives account deletion) retries. Account deletion purges the
+  learner's whole folder first.
+- **Limits (D-033):** in `RESEARCH` (domain) plus the `source_ingest` rate limit (bursts of 30, then 100 a day).
+- **Libraries:** `unpdf` (MIT, pdf.js, no native dependencies) and `mammoth` (BSD-2), loaded lazily and only by
+  the worker's job handlers.
+

@@ -16,3 +16,4 @@ export * as learner from './repositories/learner';
 export * as flashcards from './repositories/flashcards';
 export * as recommendations from './repositories/recommendations';
 export * as study from './repositories/study';
+export * as research from './repositories/research';

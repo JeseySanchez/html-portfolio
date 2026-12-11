@@ -1,11 +1,14 @@
 import type { AiObserver, TextModel } from '@lumen/ai';
 import type { Db } from '@lumen/db';
+import type { BlobStore } from '../storage';
 
 export interface ServiceContext {
   db: Db;
   /** Builds a text model whose requests are reported to `observer`. Null when AI is not configured. */
   createTextModel: ((observer: AiObserver) => TextModel) | null;
   now: () => Date;
+  /** File storage for Research Lab sources. Absent when Storage is not configured. */
+  blobs?: BlobStore | null;
 }
 
 export type ServiceErrorCode =

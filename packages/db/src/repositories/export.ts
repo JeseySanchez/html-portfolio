@@ -89,6 +89,24 @@ export async function collectUserData(db: Executor, userId: string) {
     .where('user_id', '=', userId)
     .orderBy('day')
     .execute();
+  const [notebooks, sources, sourceTexts, chunks] = await Promise.all([
+    db.selectFrom('notebooks').select(['id', 'title', 'description', 'created_at', 'updated_at']).where('user_id', '=', userId).orderBy('created_at').execute(),
+    db
+      .selectFrom('sources')
+      .select(['id', 'notebook_id', 'kind', 'title', 'file_name', 'bytes', 'sha256', 'status', 'error', 'meta', 'created_at', 'ready_at'])
+      .where('user_id', '=', userId)
+      .orderBy('created_at')
+      .execute(),
+    db.selectFrom('source_texts').select(['source_id', 'text', 'outline']).where('user_id', '=', userId).execute(),
+    // Chunk text is a slice of the source text, so only the offsets are exported.
+    db
+      .selectFrom('document_chunks')
+      .select(['source_id', 'ordinal', 'page_start', 'page_end', 'heading_path', 'char_start', 'char_end'])
+      .where('user_id', '=', userId)
+      .orderBy('source_id')
+      .orderBy('ordinal')
+      .execute(),
+  ]);
   const [assessments, attempts, responses] = await Promise.all([
     db.selectFrom('assessments').select(['id', 'path_id', 'module_id', 'lesson_id', 'kind', 'title', 'model', 'created_at']).where('owner_id', '=', userId).orderBy('created_at').execute(),
     db.selectFrom('assessment_attempts').select(['id', 'assessment_id', 'status', 'score', 'correct_count', 'started_at', 'completed_at']).where('user_id', '=', userId).execute(),
@@ -152,6 +170,18 @@ export async function collectUserData(db: Executor, userId: string) {
     notes,
     bookmarks,
     study_days: studyDays,
+    notebooks: notebooks.map((n) => ({
+      ...n,
+      // Original files are not included; each can be downloaded from its source page.
+      sources: sources
+        .filter((src) => src.notebook_id === n.id)
+        .map((src) => ({
+          ...src,
+          text: sourceTexts.find((t) => t.source_id === src.id)?.text ?? null,
+          outline: sourceTexts.find((t) => t.source_id === src.id)?.outline ?? null,
+          chunks: chunks.filter((c) => c.source_id === src.id),
+        })),
+    })),
     learner_model: { concepts: conceptStates, evidence, recommendations },
     flashcards: cards.map((c) => ({ ...c, schedule: schedules.find((s) => s.card_id === c.id) ?? null, reviews: reviews.filter((r) => r.card_id === c.id) })),
     tutor_conversations: conversations.map((c) => ({ ...c, messages: messages.filter((m) => m.conversation_id === c.id) })),
@@ -183,6 +213,10 @@ export const EXPORTED_USER_TABLES = [
   'card_reviews',
   'recommendations',
   'study_days',
+  'notebooks',
+  'sources',
+  'source_texts',
+  'document_chunks',
 ] as const;
 /** User-keyed tables deliberately excluded from export, with the reason. */
 export const NON_EXPORTED_USER_TABLES: Record<string, string> = {

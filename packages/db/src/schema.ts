@@ -439,6 +439,10 @@ export interface Database {
   card_reviews: CardReviewsTable;
   recommendations: RecommendationsTable;
   study_days: StudyDaysTable;
+  notebooks: NotebooksTable;
+  sources: SourcesTable;
+  source_texts: SourceTextsTable;
+  document_chunks: DocumentChunksTable;
   'auth.users': AuthUsersTable;
 }
 
@@ -576,4 +580,56 @@ export interface StudyDaysTable {
   answers: Generated<number>;
   lessons_completed: Generated<number>;
   updated_at: Generated<Date>;
+}
+
+export interface NotebooksTable {
+  id: Generated<string>;
+  user_id: string;
+  title: string;
+  description: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
+export type SourceKind = 'pdf' | 'docx' | 'txt' | 'md' | 'text';
+export type SourceStatus = 'uploading' | 'pending' | 'processing' | 'ready' | 'failed';
+
+export interface SourcesTable {
+  id: Generated<string>;
+  notebook_id: string;
+  user_id: string;
+  kind: SourceKind;
+  title: string;
+  file_name: string | null;
+  storage_path: string;
+  bytes: number;
+  sha256: string | null;
+  status: Generated<SourceStatus>;
+  error: string | null;
+  meta: ColumnType<unknown, string | undefined, string>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  ready_at: Timestamp | null;
+}
+
+export interface SourceTextsTable {
+  source_id: string;
+  user_id: string;
+  text: string;
+  parts: Json;
+  outline: Json;
+}
+
+export interface DocumentChunksTable {
+  id: Generated<string>;
+  source_id: string;
+  user_id: string;
+  ordinal: number;
+  text: string;
+  token_count: number;
+  page_start: number | null;
+  page_end: number | null;
+  heading_path: ColumnType<string[], string[] | undefined, string[]>;
+  char_start: number;
+  char_end: number;
 }
