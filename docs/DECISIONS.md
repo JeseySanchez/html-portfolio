@@ -52,6 +52,7 @@ Architecture Decision Records (lightweight). Status values: **Proposed** (awaiti
 
 ### D-009: Lessons generated on first open and persisted as immutable versions
 - **Status:** Accepted. Avoids paying for content nobody reads; makes content auditable and regenerable.
+  Amended by D-039: the next lesson is also written ahead while the learner reads the current one.
 
 ### D-010: Citations come only from the provider's native citation output, then are validated against stored chunks
 - **Status:** Accepted. Meets "never fabricate a citation"; unvalidated claims are downgraded, not hidden.
@@ -460,3 +461,18 @@ Architecture Decision Records (lightweight). Status values: **Proposed** (awaiti
 - **Model and limits:** `claude-opus-5-5` at medium effort, 12k output tokens for cards (about 20) and 16k
   for a quiz (10 questions); up to about $0.65 a set at the cap. `source_practice` rate limit: bursts of 6,
   then 20 a day; the monthly AI budget applies. 10 card sets and 10 quizzes per notebook.
+
+### D-039: Write the next lesson ahead while the learner reads the current one
+- **Status:** Accepted (2026-12-24). The owner chose this over writing lessons only on first open, or a
+  whole path in bulk at half price (Batch API), to cut the wait on opening a lesson.
+- **Trigger:** a reading beat with at least 20 seconds of visible reading on a written lesson (the
+  reading tracker sends one every 30 s) starts the very next lesson in the path, if it has never been
+  written or requested. Opening a lesson or a short glance starts nothing. A written-ahead lesson does
+  not write the one after it; that waits until the learner reads it, so at most one unread lesson is
+  paid for per learner per path.
+- **Limits:** it counts against the `ai_lesson` rate limit and the monthly budget like a first open; when
+  either is spent, or AI isn't configured, nothing is started and the lesson is written on first open as
+  before. Errors never affect recording reading time.
+- **Jobs:** the same `lesson.generate` job (payload `prewrite: true`) and the same idempotency key as a
+  first open, so opening the lesson while it is being written joins that job and shows its progress.
+- **Not done:** bulk writing at half price; a learner setting to turn this off.

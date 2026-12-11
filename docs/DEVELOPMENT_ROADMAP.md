@@ -115,4 +115,5 @@ backup/restore drills, documentation, launch checklist.
 - 2026-12-21: Research Lab R2 (notebook search: words and meaning, fused) built.
 - 2026-12-22: Research Lab R3 (grounded questions with checked citations) built.
 - 2026-12-23: Research Lab R4a (study materials from whole sources, with checked citations) built.
+- 2026-12-24: The next lesson is written ahead while the learner reads (D-039).
 - 2026-12-24: Research Lab R4b (flashcards and quizzes from a notebook's sources, each linked to its passage) built.

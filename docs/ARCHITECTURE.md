@@ -219,7 +219,8 @@ CI: typecheck, lint, unit tests, RLS tests, Playwright smoke on preview.
   no content; the request becomes a `lesson.generate` job with `target_id = lesson id`. The worker
   streams the model's Markdown into a `lesson_versions` row, saving the text every ~0.9 s; the page polls
   `/api/lessons/[id]/live` every 1.2 s and shows the text as it arrives (D-024). When the version is
-  ready the page refreshes and the server renders the final lesson.
+  ready the page refreshes and the server renders the final lesson. While a learner reads a written
+  lesson, the next one is written ahead (D-039).
 - **Rendering** (D-025): `react-markdown` (no raw HTML) + GFM + KaTeX + Shiki on the server; the live
   preview on the client skips math and highlighting. Callouts and self-check questions come from a small
   remark plugin (`apps/web/src/lib/markdown/callouts.ts`).

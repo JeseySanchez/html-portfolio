@@ -25,7 +25,10 @@ type PathTree = curriculum.PathTree;
 type OrderedLesson = ReturnType<typeof orderLessons<PathTree['modules'][number]>>[number];
 
 const NOT_FOUND = 'Lesson not found';
-const jobPayloadSchema = z.object({ lessonId: z.uuid(), adjustment: lessonAdjustmentSchema.nullable() });
+const jobPayloadSchema = z.object({ lessonId: z.uuid(), adjustment: lessonAdjustmentSchema.nullable(), prewrite: z.boolean().optional() });
+
+/** Seconds of reading, in one beat, after which the next lesson is written ahead (D-039). */
+export const PREWRITE_AFTER_SECONDS = 20;
 
 // ---------------------------------------------------------------------------
 // Loading a lesson
@@ -236,11 +239,39 @@ export async function recordActivity(ctx: ServiceContext, userId: string, lesson
   assertUuid(lessonId);
   const parsed = lessonActivitySchema.safeParse(raw);
   if (!parsed.success) throw validationError(parsed.error.issues);
-  await asUser(ctx.db, userId, async (tx) => {
-    const { tree } = await loadOwnedLesson(tx, userId, lessonId);
-    await lessons.recordActivity(tx, { userId, lessonId, pathId: tree.id, addSeconds: parsed.data.seconds, position: parsed.data.position });
+  const { ordered, index } = await asUser(ctx.db, userId, async (tx) => {
+    const loaded = await loadOwnedLesson(tx, userId, lessonId);
+    await lessons.recordActivity(tx, { userId, lessonId, pathId: loaded.tree.id, addSeconds: parsed.data.seconds, position: parsed.data.position });
+    return loaded;
   });
   if (parsed.data.seconds > 0) await asSystem(ctx.db, (tx) => recordStudy(tx, userId, ctx.now(), { readingSeconds: parsed.data.seconds }));
+  // Reading this lesson (not just opening it) starts writing the next one, so it is ready when they get there.
+  const current = ordered[index]!;
+  if (parsed.data.seconds >= PREWRITE_AFTER_SECONDS && current.current_version_id) await prewriteNextLesson(ctx, userId, ordered, index);
+}
+
+/**
+ * Writes the lesson after this one ahead of time (D-039): only the very next lesson, only if it has never
+ * been written or requested, and only within the learner's lesson rate limit and monthly budget. Never
+ * throws: when it can't start, the lesson is written on first open as before. A written-ahead lesson does
+ * not write the one after it; that waits until the learner reads it.
+ */
+async function prewriteNextLesson(ctx: ServiceContext, userId: string, ordered: OrderedLesson[], index: number): Promise<string | null> {
+  const next = ordered[index + 1];
+  if (!next || next.current_version_id || !ctx.createTextModel) return null;
+  try {
+    const latest = await asUser(ctx.db, userId, (tx) => jobs.latestJobForTarget(tx, userId, LESSON_JOB, next.id));
+    if (latest) return null;
+    await assertAiAllowed(ctx, userId, 'ai_lesson', 'rate limited');
+    // The same key as a first open, so opening the lesson meanwhile joins this job instead of starting another.
+    const { id } = await asSystem(ctx.db, (tx) =>
+      jobs.enqueueJob(tx, { userId, kind: LESSON_JOB, payload: { lessonId: next.id, adjustment: null, prewrite: true }, idempotencyKey: `lesson:${next.id}:first`, maxAttempts: 3, targetId: next.id }),
+    );
+    return id;
+  } catch {
+    // Over the rate limit or budget, or a database hiccup: the reading beat still counts.
+    return null;
+  }
 }
 
 /** Marks a lesson read (or not). Completing every lesson completes the enrolment. Completion is not mastery. */

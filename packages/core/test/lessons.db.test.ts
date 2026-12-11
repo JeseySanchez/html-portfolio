@@ -214,6 +214,58 @@ describe('writing a lesson', () => {
   });
 });
 
+describe('writing the next lesson ahead', () => {
+  it('starts the next lesson once the learner reads this one, only once, and shares the job with opening it', async () => {
+    const user = await newUser();
+    const { first, second } = await activePath(user);
+    const model = scripted([LESSON, LESSON]);
+    const c = ctx(model.factory);
+    const jobsFor = (lessonId: string) => db.selectFrom('generation_jobs').select(['id', 'status', 'payload']).where('target_id', '=', lessonId).execute();
+
+    // Reading a lesson that isn't written yet starts nothing.
+    await lessonsService.recordActivity(c, user, first, { seconds: 30, position: null });
+    expect(await jobsFor(second)).toEqual([]);
+
+    await lessonsService.requestLesson(c, user, first);
+    expect((await run(c)).status).toBe('succeeded');
+
+    // Opening it (a beat with no reading time) or a short glance starts nothing.
+    await lessonsService.recordActivity(c, user, first, { seconds: 0, position: null });
+    await lessonsService.recordActivity(c, user, first, { seconds: 10, position: null });
+    expect(await jobsFor(second)).toEqual([]);
+    // Without AI configured, reading still counts and nothing is started.
+    await lessonsService.recordActivity(ctx(), user, first, { seconds: 30, position: null });
+    expect(await jobsFor(second)).toEqual([]);
+
+    // Half a minute of reading writes the next one; later beats don't start another.
+    await lessonsService.recordActivity(c, user, first, { seconds: 30, position: 0.2 });
+    await lessonsService.recordActivity(c, user, first, { seconds: 30, position: 0.5 });
+    const ahead = await jobsFor(second);
+    expect(ahead).toEqual([expect.objectContaining({ status: 'queued', payload: { lessonId: second, adjustment: null, prewrite: true } })]);
+    // Opening the next lesson meanwhile joins that job.
+    expect(await lessonsService.requestLesson(c, user, second)).toEqual({ jobId: ahead[0]!.id, created: false });
+
+    expect((await run(c)).status).toBe('succeeded');
+    const next = await lessonsService.getLesson(c, user, second);
+    expect(next.content?.version).toBe(1);
+    expect(model.requests[1]).toContain('Spread');
+    // The last lesson has nothing after it.
+    await lessonsService.recordActivity(c, user, second, { seconds: 30, position: null });
+    expect(await db.selectFrom('generation_jobs').select('id').where('user_id', '=', user).execute()).toHaveLength(2);
+  });
+
+  it('does not write ahead past the lesson rate limit', async () => {
+    const user = await newUser();
+    const { first, second } = await activePath(user);
+    const c = ctx(scripted([LESSON]).factory);
+    await lessonsService.requestLesson(c, user, first);
+    expect((await run(c)).status).toBe('succeeded');
+    await db.updateTable('rate_limit_buckets').set({ tokens: 0, refilled_at: new Date() }).where('user_id', '=', user).where('action', '=', 'ai_lesson').execute();
+    await lessonsService.recordActivity(c, user, first, { seconds: 30, position: null });
+    expect(await db.selectFrom('generation_jobs').select('id').where('target_id', '=', second).execute()).toEqual([]);
+  });
+});
+
 describe('progress', () => {
   it('records reading time, completes lessons, and completes the enrolment when every lesson is done', async () => {
     const user = await newUser();

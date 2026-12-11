@@ -249,7 +249,7 @@ Rough per-unit token estimates (input/output) for budgeting; the real numbers co
 | Unit | ~Input | ~Output |
 |---|---|---|
 | Curriculum generation | 3k | 6k |
-| Lesson (generated on first open, reused; prompt `lesson@1`, ~110 words per planned minute) | 1.5k | 2–5k |
+| Lesson (generated on first open or written ahead while the previous one is read (D-039), reused; prompt `lesson@1`, ~110 words per planned minute) | 1.5k | 2–5k |
 | Tutor turn (with cache) | 6k (mostly cached) | 500 |
 | Quiz (10 items) | 3k | 3k |
 | Short-answer grade | 1.5k | 300 |
