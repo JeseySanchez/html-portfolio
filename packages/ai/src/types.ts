@@ -13,6 +13,7 @@ export type AiFeature =
   | 'flashcard_generation'
   | 'tutor_signal_classifier'
   | 'research_answer'
+  | 'study_material'
   | 'source_embedding'
   | 'search_query_embedding';
 

@@ -133,6 +133,8 @@ export const TABLE_COLUMNS = {
   document_chunks: ['id', 'source_id', 'user_id', 'ordinal', 'text', 'token_count', 'page_start', 'page_end', 'heading_path', 'char_start', 'char_end', 'notebook_id', 'tsv', 'embedding', 'embedding_model'],
   research_messages: ['id', 'notebook_id', 'user_id', 'role', 'content', 'mode', 'status', 'passage_count', 'dropped_citations', 'model', 'prompt_id', 'prompt_version', 'input_tokens', 'output_tokens', 'feedback', 'created_at'],
   research_citations: ['id', 'message_id', 'user_id', 'ordinal', 'source_id', 'chunk_id', 'source_title', 'page_start', 'page_end', 'char_start', 'char_end', 'quote'],
+  study_materials: ['id', 'notebook_id', 'user_id', 'kind', 'title', 'focus', 'status', 'content', 'source_ids', 'input_chars', 'dropped_citations', 'edited', 'model', 'prompt_id', 'prompt_version', 'input_tokens', 'output_tokens', 'created_at', 'updated_at'],
+  study_material_citations: ['id', 'material_id', 'user_id', 'ordinal', 'source_id', 'chunk_id', 'source_title', 'page_start', 'page_end', 'char_start', 'char_end', 'quote'],
   conversations: ['id', 'user_id', 'kind', 'context_type', 'lesson_id', 'path_id', 'title', 'created_at', 'updated_at'],
   messages: [
     'id',

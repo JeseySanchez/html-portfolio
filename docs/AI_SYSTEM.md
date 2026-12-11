@@ -43,6 +43,7 @@ interface SpeechModel { tts(...): Promise<Audio>; stt(...): Promise<Transcript> 
 | Flashcard generation | `claude-opus-5-5` | low | structured output |
 | Tutor-signal classifier, titles, summaries | `claude-opus-5-5` | low | structured output, async |
 | Source and query embeddings (R2, D-035) | Voyage `voyage-4`, 1024 dimensions | n/a | `source_embedding` (worker, batched) and `search_query_embedding` (per search); cost in the ledger |
+| Study materials (R4a, D-037) | `claude-opus-5-5` | medium (16k output) | worker job, streamed; the chosen sources whole (≤ ~100k tokens) as `search_result` blocks with **citations enabled**, checked as in R3 (`study_material`) |
 | Grounded research answers (R3, D-036) | `claude-opus-5-5` | medium (8k output) | streaming; passages as `search_result` blocks split into sentences, **citations enabled**, each citation checked against the passage before it is shown (`research_answer`) |
 
 `claude-opus-5-5` is the default everywhere until there's evidence otherwise. Moving high-volume,

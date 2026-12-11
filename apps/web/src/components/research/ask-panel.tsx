@@ -2,9 +2,9 @@
 import { ANSWERS, RESEARCH_MODE_OPTIONS, type ResearchModeOption } from '@lumen/core/domain';
 import { Button, cn, Dialog, DialogClose, DialogContent, EmptyState, Notice, Spinner } from '@lumen/ui';
 import { Send, Square, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react';
-import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { CitedMarkdown, citationPlace, passageHref } from '@/lib/markdown/cited-markdown';
+import { CitedMarkdown } from '@/lib/markdown/cited-markdown';
+import { SourcesList } from './citation-sources';
 import type { CitationView, ResearchConversationView, ResearchMessageView, ResearchStreamEvent } from '@/lib/research-types';
 
 const MODE_LABEL = Object.fromEntries(RESEARCH_MODE_OPTIONS.map((m) => [m.value, m.label])) as Record<ResearchModeOption, string>;
@@ -36,45 +36,6 @@ async function* readEvents(res: Response): AsyncGenerator<ResearchStreamEvent> {
   }
 }
 
-function SourcesList({ citations, messageId }: { citations: CitationView[]; messageId: string }) {
-  if (citations.length === 0) return null;
-  return (
-    <section aria-labelledby={`sources-${messageId}`} className="mt-4 border-t border-line pt-3">
-      <h3 id={`sources-${messageId}`} className="text-sm font-semibold">
-        Sources
-      </h3>
-      <ol className="mt-2 space-y-3">
-        {citations.map((c) => {
-          const place = citationPlace(c);
-          const href = passageHref(c);
-          return (
-            <li key={c.ordinal} className="flex gap-3 text-sm">
-              <span aria-hidden className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[0.7rem] font-semibold text-accent">
-                {c.ordinal}
-              </span>
-              <div className="min-w-0">
-                <p>
-                  <span className="sr-only">Source {c.ordinal}: </span>
-                  <span className="font-medium">{c.sourceTitle}</span>
-                  {place && <span className="text-ink-muted">, {place}</span>}
-                </p>
-                <blockquote className="mt-1 line-clamp-3 border-l-2 border-line pl-2 text-ink-muted">{c.quote}</blockquote>
-                {href ? (
-                  <Link href={href} className="mt-1 inline-block font-medium text-accent underline-offset-4 hover:underline">
-                    Open at this passage
-                  </Link>
-                ) : (
-                  <p className="mt-1 text-ink-muted">This source was removed from the notebook.</p>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-    </section>
-  );
-}
-
 function Answer({ m, onRate }: { m: ResearchMessageView; onRate?: (m: ResearchMessageView, value: 1 | -1) => void }) {
   const streaming = m.status === 'streaming';
   return (
@@ -92,7 +53,7 @@ function Answer({ m, onRate }: { m: ResearchMessageView; onRate?: (m: ResearchMe
       {streaming && m.content && <p className="mt-2 text-xs text-ink-muted">Citations appear when the answer is finished.</p>}
       {m.status === 'stopped' && <p className="mt-2 text-sm text-ink-muted">Stopped. Answers that are stopped early have no citations.</p>}
       {m.status === 'failed' && <p className="mt-2 text-sm text-danger">This answer didn’t finish.</p>}
-      <SourcesList citations={m.citations} messageId={m.id} />
+      <SourcesList citations={m.citations} id={`sources-${m.id}`} />
       {m.dropped > 0 && (
         <p className="mt-3 text-xs text-ink-muted">
           {m.dropped === 1 ? '1 citation was' : `${m.dropped} citations were`} removed because {m.dropped === 1 ? 'it' : 'they'} didn’t match the text of your sources. Claims marked ? aren’t confirmed.

@@ -23,3 +23,5 @@ export * as researchService from './research';
 export * as researchAnswerService from './research-answers';
 export type { ResearchConversationView, ResearchMessageView, CitationView, ResearchStreamEvent } from './research-answers';
 export type { NotebooksView, NotebookView, SourceRowView, ReaderView, SourceDisplayStatus, SearchResponse, SearchResult, MeaningNote } from './research';
+export * as studyMaterialService from './study-materials';
+export type { MaterialsPanelView, MaterialView, MaterialLive, MaterialRowView, MaterialSourceOption } from './study-materials';

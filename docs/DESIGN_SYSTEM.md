@@ -147,6 +147,13 @@ panel: full screen on phones, a 27rem right column on large screens with the pag
   page, the quoted sentences, "Open at this passage"), a muted line when citations were dropped, and
   thumbs for feedback. "Beyond your sources:" paragraphs have a rule on the left and muted text. The modes
   are a row of pill radios above the question box; Enter sends, and Ask becomes Stop while streaming.
-- Review page: `/design/research` (`?view=empty|processing|notebook|reader|pending-reader|search|search-words|search-none|search-error|ask|ask-streaming|ask-empty|ask-no-sources|ask-unavailable|ask-full`),
+- *Study materials* is a page under the notebook: the "Make a study material" panel (kinds as a two-column
+  radio grid with one-line descriptions, sources as checkboxes with their page counts, a live line saying how
+  much will be read against the 200-page cap, an optional focus) beside the list of what exists, with a badge
+  only for states that need attention (being written, didn't finish, edited). A material reads like a
+  lesson, with the same citation chips and *Sources* list as answers. While it is written: a stage line, a
+  thin progress bar and the text so far in muted ink. A mind map is a nested list drawn as the central topic
+  over a grid of branch cards with an accent top rule and tree lines for sub-points.
+- Review page: `/design/research` (`?view=empty|processing|notebook|reader|pending-reader|search|search-words|search-none|search-error|ask|ask-streaming|ask-empty|ask-no-sources|ask-unavailable|ask-full|materials|materials-big|materials-none|material|material-mindmap|material-writing|material-failed`),
   checked with axe in light and dark.
 

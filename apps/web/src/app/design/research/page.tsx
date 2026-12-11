@@ -1,7 +1,9 @@
-import type { NotebooksView, NotebookView, ReaderView, ResearchConversationView, SearchResponse, SearchResult } from '@lumen/core';
+import type { MaterialsPanelView, MaterialView, NotebooksView, NotebookView, ReaderView, ResearchConversationView, SearchResponse, SearchResult } from '@lumen/core';
 import { buildSnippet, queryTerms } from '@lumen/core/domain';
 import { notFound } from 'next/navigation';
 import { AskBody } from '@/components/research/ask-body';
+import { MaterialBody } from '@/components/research/material-body';
+import { MaterialsBody } from '@/components/research/materials-body';
 import { NotebookBody } from '@/components/research/notebook-body';
 import { NotebookList } from '@/components/research/notebook-list';
 import { SourceBody } from '@/components/research/source-body';
@@ -120,13 +122,121 @@ const streaming: ResearchConversationView = {
   ],
 };
 const emptyConversation: ResearchConversationView = { ...conversation, messages: [] };
+
+const materialsPanel: MaterialsPanelView = {
+  notebook: { id: id(1), title: 'Cell biology' },
+  available: true,
+  sources: [
+    { id: id(11), title: 'Molecular biology of the cell, chapter 11', chars: 180_000, pages: 90 },
+    { id: id(12), title: 'Week 3 lecture notes', chars: 19_000, pages: 10 },
+    { id: id(13), title: 'Osmosis, in my own words', chars: 4_100, pages: 2 },
+  ],
+  defaultSourceIds: [id(11), id(12), id(13)],
+  room: 47,
+  cap: { chars: 400_000, pages: 200 },
+  materials: [
+    { id: id(301), kind: 'summary', kindLabel: 'Summary', title: 'Summary: Cell biology', state: 'ready', sourceCount: 3, edited: true, createdAt: '2026-12-22T10:00:00.000Z' },
+    { id: id(302), kind: 'mind_map', kindLabel: 'Mind map', title: 'Mind map: Membrane transport', state: 'writing', sourceCount: 1, edited: false, createdAt: '2026-12-23T09:00:00.000Z' },
+    { id: id(303), kind: 'glossary', kindLabel: 'Glossary', title: 'Glossary: Week 3 lecture notes', state: 'failed', sourceCount: 1, edited: false, createdAt: '2026-12-21T16:00:00.000Z' },
+  ],
+};
+const bigNotebook: MaterialsPanelView = {
+  ...materialsPanel,
+  materials: [],
+  sources: [...materialsPanel.sources, { id: id(16), title: 'Biochemistry textbook, part 2', chars: 330_000, pages: 165 }],
+};
+const materialBase = {
+  kind: 'summary' as const,
+  kindLabel: 'Summary',
+  title: 'Summary: Cell biology',
+  focus: 'How things cross the membrane',
+  edited: false,
+  dropped: 0,
+  createdAt: '2026-12-22T10:00:00.000Z',
+  updatedAt: '2026-12-22T10:00:00.000Z',
+  sources: [
+    { id: id(11), title: 'Molecular biology of the cell, chapter 11' },
+    { id: id(12), title: 'Week 3 lecture notes' },
+    { id: id(13), title: 'Osmosis, in my own words' },
+  ],
+  removedSources: 0,
+};
+const summary: MaterialView = {
+  notebook: { id: id(1), title: 'Cell biology' },
+  live: { state: 'ready' },
+  material: {
+    ...materialBase,
+    id: id(301),
+    dropped: 1,
+    content: [
+      'Cells exchange molecules with their surroundings all the time, and the membrane decides what crosses. Small nonpolar molecules dissolve in the bilayer and cross on their own [[1]]; almost everything else needs a protein [[2]].',
+      '',
+      '## Passive transport',
+      '',
+      '- **Simple diffusion**: oxygen and carbon dioxide cross down their gradient with no protein and no energy [[1]].',
+      '- **Osmosis**: water moves toward the side with more dissolved particles, so a cell swells in pure water and shrinks in salty water [[3]][[4]].',
+      '- **Channels** open pores that let specific ions through [[2]].',
+      '',
+      '## Active transport',
+      '',
+      'Active transport moves a solute *against* its gradient and needs energy, usually from ATP [[5]]. Pumps keep the cell’s ion balance this way [[?]]',
+      '',
+      'Beyond your sources: the sodium–potassium pump alone uses a large share of a resting cell’s ATP.',
+    ].join('\n'),
+  },
+  citations: [
+    cite(1, id(11), 'Molecular biology of the cell, chapter 11', 12, 'Small nonpolar molecules such as oxygen and carbon dioxide dissolve in the lipid bilayer and cross it by simple diffusion.', 30_000 + TEXT.indexOf('Small nonpolar')),
+    cite(2, id(11), 'Molecular biology of the cell, chapter 11', 12, 'Transporters bind a specific solute and change shape to move it across, while channels form pores that let ions pass when they open.', 30_000 + TEXT.indexOf('Transporters bind')),
+    cite(3, id(11), 'Molecular biology of the cell, chapter 11', 14, OSMOSIS.slice(0, OSMOSIS.indexOf(' A cell')), 30_000 + TEXT.indexOf('Osmosis is')),
+    cite(4, id(13), 'Osmosis, in my own words', null, 'Water goes towards the side that has more dissolved stuff, until both sides are balanced or the pressure stops it.', 112),
+    cite(5, id(12), 'Week 3 lecture notes', null, 'Active transport uses energy, usually from ATP, to move a solute against its concentration gradient.', 2_410),
+  ],
+};
+const mindMap: MaterialView = {
+  ...summary,
+  citations: summary.citations.filter((c) => c.ordinal !== 4),
+  material: {
+    ...materialBase,
+    id: id(304),
+    kind: 'mind_map',
+    kindLabel: 'Mind map',
+    title: 'Mind map: Membrane transport',
+    focus: null,
+    sources: materialBase.sources.slice(0, 1),
+    content: [
+      '- Membrane transport',
+      '  - Passive transport',
+      '    - Simple diffusion of small molecules [[1]]',
+      '    - Osmosis of water [[3]]',
+      '    - Down the concentration gradient',
+      '  - Protein helpers',
+      '    - Transporters change shape [[2]]',
+      '    - Channels form ion pores [[2]]',
+      '  - Active transport',
+      '    - Against the gradient [[5]]',
+      '    - Powered by ATP [[5]]',
+      '  - Effects on cells',
+      '    - Swelling in pure water [[3]]',
+      '    - Shrinking in salty water [[3]]',
+    ].join('\n'),
+  },
+};
+const writing: MaterialView = {
+  ...summary,
+  citations: [],
+  live: { state: 'writing', progress: 46, stage: 'Writing', content: 'Cells exchange molecules with their surroundings all the time, and the membrane decides what crosses.\n\n## Passive transport\n\n- **Simple diffusion**: oxygen and carbon dioxide cross' },
+  material: { ...summary.material, content: '' },
+};
+const failed: MaterialView = { ...writing, live: { state: 'failed', message: 'The AI service is busy right now. Try again in a few minutes.' } };
 const readyOnly = { ...notebook, sources: notebook.sources.filter((s) => s.status !== 'processing') };
 
 /**
  * Research Lab screens on fixed data, for visual, accessibility and interaction review:
  * ?view=list (default), ?view=empty, ?view=notebook, ?view=reader, ?view=processing, and search:
  * ?view=search, ?view=search-words, ?view=search-none, ?view=search-error, and questions:
- * ?view=ask, ?view=ask-streaming, ?view=ask-empty, ?view=ask-no-sources, ?view=ask-unavailable, ?view=ask-full.
+ * ?view=ask, ?view=ask-streaming, ?view=ask-empty, ?view=ask-no-sources, ?view=ask-unavailable, ?view=ask-full, and study
+ * materials: ?view=materials, ?view=materials-big, ?view=materials-none, ?view=material, ?view=material-mindmap,
+ * ?view=material-writing, ?view=material-failed.
  * Not served in production; buttons call the real server actions, which refuse a signed-out visitor.
  */
 export default async function ResearchDesignPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
@@ -134,7 +244,21 @@ export default async function ResearchDesignPage({ searchParams }: { searchParam
   const { view } = await searchParams;
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-6 py-12">
-      {view === 'ask' ? (
+      {view === 'materials' ? (
+        <MaterialsBody view={materialsPanel} />
+      ) : view === 'materials-big' ? (
+        <MaterialsBody view={bigNotebook} />
+      ) : view === 'materials-none' ? (
+        <MaterialsBody view={{ ...materialsPanel, sources: [], defaultSourceIds: [], materials: [] }} />
+      ) : view === 'material' ? (
+        <MaterialBody view={summary} />
+      ) : view === 'material-mindmap' ? (
+        <MaterialBody view={mindMap} />
+      ) : view === 'material-writing' ? (
+        <MaterialBody view={writing} />
+      ) : view === 'material-failed' ? (
+        <MaterialBody view={failed} />
+      ) : view === 'ask' ? (
         <AskBody view={conversation} />
       ) : view === 'ask-streaming' ? (
         <AskBody view={streaming} />

@@ -445,6 +445,8 @@ export interface Database {
   document_chunks: DocumentChunksTable;
   research_messages: ResearchMessagesTable;
   research_citations: ResearchCitationsTable;
+  study_materials: StudyMaterialsTable;
+  study_material_citations: StudyMaterialCitationsTable;
   'auth.users': AuthUsersTable;
 }
 
@@ -665,6 +667,44 @@ export interface ResearchMessagesTable {
 export interface ResearchCitationsTable {
   id: Generated<string>;
   message_id: string;
+  user_id: string;
+  ordinal: number;
+  source_id: string | null;
+  chunk_id: string | null;
+  source_title: string;
+  page_start: number | null;
+  page_end: number | null;
+  char_start: number;
+  char_end: number;
+  quote: string;
+}
+
+export type StudyMaterialKind = 'summary' | 'study_guide' | 'glossary' | 'outline' | 'comparison' | 'revision_sheet' | 'discussion' | 'mind_map';
+export interface StudyMaterialsTable {
+  id: Generated<string>;
+  notebook_id: string;
+  user_id: string;
+  kind: StudyMaterialKind;
+  title: string;
+  focus: string | null;
+  status: Generated<'pending' | 'ready'>;
+  content: Generated<string>;
+  source_ids: string[];
+  input_chars: number | null;
+  dropped_citations: number | null;
+  edited: Generated<boolean>;
+  model: string | null;
+  prompt_id: string | null;
+  prompt_version: number | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  created_at: CreatedAt;
+  updated_at: Generated<Date>;
+}
+
+export interface StudyMaterialCitationsTable {
+  id: Generated<string>;
+  material_id: string;
   user_id: string;
   ordinal: number;
   source_id: string | null;

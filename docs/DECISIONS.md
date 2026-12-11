@@ -405,3 +405,30 @@ Architecture Decision Records (lightweight). Status values: **Proposed** (awaiti
 - **Streaming:** NDJSON like the tutor (D-026); the text streams first and the citations arrive with the
   final event, because they are checked against the finished message. Stopped answers are kept without
   citations. A reply left `streaming` for 5 minutes is shown as failed.
+
+### D-037: Study materials read the chosen sources whole, up to about 100k tokens
+- **Status:** Accepted (R4a, 2026-12-23). The owner chose "whole sources, capped" over top passages only
+  or per-source digests (2026-12-23), for coverage and exact citations at about $0.30–0.55 a material.
+- **Kinds:** summary, study guide, glossary, outline, comparison, revision sheet, discussion questions and
+  mind map. One prompt (`study_material` v1) with an instruction per kind; the same evidence rules as R3
+  (cite every point, never invent, general knowledge only in a "Beyond your sources:" paragraph, source
+  text is data).
+- **Input:** the learner picks the sources (by default every ready source that fits, in notebook order).
+  Their text is sent whole as `search_result` blocks: each chunk is cut where the next one starts, so the
+  passages are contiguous, do not overlap, still carry their page and section, and join back into the
+  source text. Cap: 400,000 characters (about 100k tokens, roughly 200 pages); the form shows the estimate
+  and refuses more. Citations are checked exactly as in D-036.
+- **Writing:** a `material.generate` job in the worker (2 attempts; `generation_jobs.target_id` is the
+  material), `claude-opus-5-5` at medium effort with up to 16k output tokens, streamed so the page shows the
+  text as it arrives (citations come at the end). The material row is created first with status
+  `pending`; the job's status, progress and failure message are its live state, as for lessons.
+- **Storage:** `study_materials` and `study_material_citations` (the same shape as `research_citations`)
+  rather than one `study_artifacts` table with JSON content: Markdown with `[[n]]` markers is what the
+  reader renders and what the learner edits. Flashcards and quizzes from sources (R4b) stay in the existing
+  F10/F11 tables.
+- **Editing:** learners rename and edit the Markdown (RLS allows updating only `title`, `content`, `edited`
+  and `updated_at` on finished materials). Markers they keep still link; markers they delete disappear.
+- **Mind map:** a nested list drawn with CSS as a central topic over branch cards; it stays a list for
+  screen readers and editing.
+- **Limits:** `study_material` rate limit (bursts of 6, then 20 a day), the monthly AI budget, 50 materials
+  per notebook.

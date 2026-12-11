@@ -95,6 +95,24 @@
 
   .lm-image-alt { color: var(--color-ink-muted); font-style: italic; }
 
+  /* Mind map (R4a): a nested list drawn as the central topic over a grid of branch cards. It stays a
+     list in the accessibility tree. */
+  .lm-mindmap { max-width: none; }
+  .lm-mindmap > ul { list-style: none; padding: 0; }
+  .lm-mindmap > ul > li { font-family: var(--font-sans); font-size: 1.3em; font-weight: 650; line-height: 1.3; padding: 0; }
+  .lm-mindmap > ul > li > ul {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 0.9rem;
+    list-style: none; padding: 1rem 0 0; margin: 0.9rem 0 0; border-top: 2px solid var(--color-line-strong);
+    font-size: calc(1em / 1.3); font-weight: 600; line-height: 1.45;
+  }
+  .lm-mindmap > ul > li > ul > li {
+    margin: 0; padding: 0.8rem 0.95rem; border: 1px solid var(--color-line); border-top: 3px solid var(--color-accent);
+    border-radius: var(--radius-control, 0.5rem); background: var(--color-surface);
+  }
+  .lm-mindmap > ul > li > ul > li ul { list-style: none; padding: 0 0 0 0.9rem; margin: 0.5rem 0 0; border-left: 1px solid var(--color-line-strong); font-weight: 400; font-size: 0.95em; }
+  .lm-mindmap > ul > li > ul > li ul li { position: relative; margin-block: 0.3rem; padding-left: 0.2rem; }
+  .lm-mindmap > ul > li > ul > li ul li::before { content: ''; position: absolute; left: -0.9rem; top: 0.75em; width: 0.7rem; border-top: 1px solid var(--color-line-strong); }
+
   /* Callouts: a coloured rule and a quiet label; self-checks wear the brand's highlighter yellow. */
   .lm-callout {
     --callout: var(--color-accent);

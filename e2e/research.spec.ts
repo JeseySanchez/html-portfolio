@@ -184,6 +184,73 @@ test.describe('research lab', () => {
     await expect(page.getByText('This conversation is full. Clear it to start a new one.')).toBeVisible();
   });
 
+  test('choosing what to make and what it reads', async ({ page }) => {
+    await page.goto('/design/research?view=materials-big');
+    const make = page.getByRole('button', { name: 'Make summary' });
+    await expect(make).toBeEnabled();
+    await page.getByText('Mind map', { exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Make mind map' })).toBeEnabled();
+    await expect(page.getByText('Reads about 102 pages in full, of the 200 pages one material can read.')).toBeVisible();
+    await page.getByRole('checkbox', { name: /Biochemistry textbook/ }).check();
+    await expect(page.getByText('Reads about 267 pages in full, of the 200 pages one material can read.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Make mind map' })).toBeDisabled();
+    await expect(page.getByText(/one material can read about 200 pages\. Choose fewer sources\./)).toBeVisible();
+    await page.getByRole('checkbox', { name: /Molecular biology/ }).uncheck();
+    await expect(page.getByRole('button', { name: 'Make mind map' })).toBeEnabled();
+  });
+
+  test('lists study materials with their state', async ({ page }) => {
+    await page.goto('/design/research?view=materials');
+    const list = page.getByRole('region', { name: 'Yours' });
+    await expect(list.getByRole('link', { name: 'Summary: Cell biology' })).toHaveAttribute('href', /\/materials\/[0-9a-f-]+$/);
+    await expect(list.getByText('Being written')).toBeVisible();
+    await expect(list.getByText('Didn’t finish')).toBeVisible();
+    await page.goto('/design/research?view=materials-none');
+    await expect(page.getByRole('heading', { name: 'No sources ready yet' })).toBeVisible();
+  });
+
+  test('reads a study material with its citations, and opens the editor', async ({ page }) => {
+    await page.goto('/design/research?view=material');
+    const article = page.getByRole('article', { name: 'Summary: Cell biology' });
+    await expect(article.getByRole('link', { name: 'Source 4: Osmosis, in my own words' })).toHaveAttribute('href', /\?at=112&len=\d+$/);
+    await expect(article.getByText('(not confirmed by your sources)')).toBeAttached();
+    await expect(page.getByRole('heading', { name: 'Sources', level: 2 })).toBeVisible();
+    await expect(page.getByText(/1 citation was removed/)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Edit' }).click();
+    await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Summary: Cell biology');
+    await expect(page.getByRole('textbox', { name: 'Text' })).toHaveValue(/^Cells exchange molecules/);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(article).toBeVisible();
+
+    await page.getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByRole('dialog', { name: 'Delete this study material?' })).toBeVisible();
+    await page.getByRole('button', { name: 'Keep it' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+  });
+
+  test('draws a mind map as a list of branches', async ({ page }) => {
+    await page.goto('/design/research?view=material-mindmap');
+    const map = page.getByRole('article', { name: 'Mind map: Membrane transport' });
+    const branches = map.locator(':scope > ul > li > ul > li');
+    await expect(branches).toHaveCount(4);
+    await expect(branches.first()).toContainText('Passive transport');
+  });
+
+  test('shows a material being written, and one that failed', async ({ page }) => {
+    await page.goto('/design/research?view=material-writing');
+    await expect(page.getByRole('progressbar', { name: 'Progress' })).toHaveAttribute('aria-valuenow', '46');
+    await expect(page.getByText(/oxygen and carbon dioxide cross/)).toBeVisible();
+    await page.goto('/design/research?view=material-failed');
+    await expect(page.getByText('This material couldn’t be made')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  });
+
+  test('the notebook links to its study materials', async ({ page }) => {
+    await page.goto('/design/research?view=notebook');
+    await expect(page.getByRole('link', { name: 'Study materials' })).toHaveAttribute('href', /\/notebooks\/[0-9a-f-]+\/materials$/);
+  });
+
   test('the notebook links to its questions', async ({ page }) => {
     await page.goto('/design/research?view=notebook');
     await expect(page.getByRole('link', { name: 'Ask your sources' })).toHaveAttribute('href', /\/notebooks\/[0-9a-f-]+\/ask$/);
@@ -194,6 +261,13 @@ test.describe('research lab', () => {
     ['ask', 'dark'],
     ['ask-streaming', 'light'],
     ['ask-no-sources', 'dark'],
+    ['materials', 'light'],
+    ['materials-big', 'dark'],
+    ['material', 'light'],
+    ['material', 'dark'],
+    ['material-mindmap', 'dark'],
+    ['material-writing', 'light'],
+    ['material-failed', 'light'],
     ['', 'light'],
     ['search', 'light'],
     ['search', 'dark'],

@@ -1,6 +1,6 @@
 import { formatBytes } from '@lumen/core/domain';
 import { buttonVariants } from '@lumen/ui';
-import { MessageSquareText } from 'lucide-react';
+import { BookOpenText, MessageSquareText } from 'lucide-react';
 import Link from 'next/link';
 import type { NotebookView, SearchResponse } from '@/lib/research-types';
 import { DeleteNotebook, EditNotebook } from './notebook-controls';
@@ -39,6 +39,11 @@ export function NotebookBody({ view, search }: { view: NotebookView; search?: No
           {sources.length > 0 && (
             <Link href={`/notebooks/${notebook.id}/ask`} className={buttonVariants({ variant: 'primary', size: 'sm' })}>
               <MessageSquareText aria-hidden className="size-4" /> Ask your sources
+            </Link>
+          )}
+          {sources.length > 0 && (
+            <Link href={`/notebooks/${notebook.id}/materials`} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+              <BookOpenText aria-hidden className="size-4" /> Study materials
             </Link>
           )}
           <EditNotebook notebook={notebook} />

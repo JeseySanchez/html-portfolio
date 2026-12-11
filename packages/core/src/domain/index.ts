@@ -15,3 +15,4 @@ export * from './next-action';
 export * from './study';
 export * from './research';
 export * from './research-answers';
+export * from './study-materials';
