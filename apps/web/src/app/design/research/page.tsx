@@ -1,4 +1,4 @@
-import type { MaterialsPanelView, MaterialView, PracticePanelView, SourceCardView, NotebooksView, NotebookView, ReaderView, ResearchConversationView, SearchResponse, SearchResult } from '@lumen/core';
+import type { MaterialsPanelView, MaterialView, PracticePanelView, CoursePanelView, SourceCardView, NotebooksView, NotebookView, ReaderView, ResearchConversationView, SearchResponse, SearchResult } from '@lumen/core';
 import { buildSnippet, queryTerms } from '@lumen/core/domain';
 import { notFound } from 'next/navigation';
 import { AskBody } from '@/components/research/ask-body';
@@ -6,6 +6,7 @@ import { MaterialBody } from '@/components/research/material-body';
 import { MaterialsBody } from '@/components/research/materials-body';
 import { NotebookBody } from '@/components/research/notebook-body';
 import { NotebookList } from '@/components/research/notebook-list';
+import { CourseBody } from '@/components/research/course-body';
 import { PracticeBody } from '@/components/research/practice-body';
 import { SourceBody } from '@/components/research/source-body';
 
@@ -217,6 +218,22 @@ const practiceWriting: PracticePanelView = {
   },
 };
 
+const coursePanel: CoursePanelView = {
+  notebook: { id: id(1), title: 'Cell biology' },
+  available: true,
+  sources: materialsPanel.sources,
+  defaultSourceIds: materialsPanel.defaultSourceIds,
+  cap: { chars: 400_000, pages: 200 },
+  courses: [
+    { id: id(701), title: 'How cells move water and solutes', status: 'active', lessonCount: 14, createdAt: hoursFrom(-200) },
+    { id: id(702), title: 'Membrane proteins in depth', status: 'draft', lessonCount: 9, createdAt: hoursFrom(-3) },
+  ],
+  job: null,
+  busy: false,
+  limits: { focusMaxChars: 500 },
+};
+const courseDesigning: CoursePanelView = { ...coursePanel, courses: [], job: { id: id(801), status: 'running', progress: 35, stage: 'Reading your sources', errorMessage: null } };
+
 const materialBase = {
   kind: 'summary' as const,
   kindLabel: 'Summary',
@@ -309,7 +326,8 @@ const readyOnly = { ...notebook, sources: notebook.sources.filter((s) => s.statu
  * ?view=ask, ?view=ask-streaming, ?view=ask-empty, ?view=ask-no-sources, ?view=ask-unavailable, ?view=ask-full, and study
  * materials: ?view=materials, ?view=materials-big, ?view=materials-none, ?view=material, ?view=material-mindmap,
  * ?view=material-writing, ?view=material-failed, and cards and quizzes: ?view=practice, ?view=practice-writing,
- * ?view=practice-none, ?view=practice-unavailable.
+ * ?view=practice-none, ?view=practice-unavailable, and courses: ?view=course, ?view=course-designing, ?view=course-failed,
+ * ?view=course-busy, ?view=course-none.
  * Not served in production; buttons call the real server actions, which refuse a signed-out visitor.
  */
 export default async function ResearchDesignPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
@@ -317,7 +335,17 @@ export default async function ResearchDesignPage({ searchParams }: { searchParam
   const { view } = await searchParams;
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-6 py-12">
-      {view === 'practice' ? (
+      {view === 'course' ? (
+        <CourseBody view={coursePanel} />
+      ) : view === 'course-designing' ? (
+        <CourseBody view={courseDesigning} />
+      ) : view === 'course-failed' ? (
+        <CourseBody view={{ ...coursePanel, job: { id: id(802), status: 'failed', progress: 60, stage: null, errorMessage: 'We couldn’t build a consistent course from these sources. Try a narrower focus or different sources.' } }} />
+      ) : view === 'course-busy' ? (
+        <CourseBody view={{ ...coursePanel, busy: true }} />
+      ) : view === 'course-none' ? (
+        <CourseBody view={{ ...coursePanel, sources: [], defaultSourceIds: [], courses: [] }} />
+      ) : view === 'practice' ? (
         <PracticeBody view={practicePanel} now={NOW.getTime()} />
       ) : view === 'practice-writing' ? (
         <PracticeBody view={practiceWriting} now={NOW.getTime()} />

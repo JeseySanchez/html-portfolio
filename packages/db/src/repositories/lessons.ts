@@ -1,12 +1,13 @@
 import { sql } from 'kysely';
 import type { Executor } from '../client';
 import type { LessonAdjustment } from '../schema';
+import type { CitationInput } from './research';
 
 // ---------------------------------------------------------------------------
 // Versions. Written by the worker (asSystem); read by owners through RLS.
 // ---------------------------------------------------------------------------
 
-const VERSION_COLUMNS = ['id', 'lesson_id', 'version', 'status', 'content_md', 'adjustment', 'model', 'created_at', 'completed_at'] as const;
+const VERSION_COLUMNS = ['id', 'lesson_id', 'version', 'status', 'content_md', 'adjustment', 'model', 'prompt_id', 'created_at', 'completed_at'] as const;
 
 export async function getVersion(db: Executor, versionId: string) {
   return db.selectFrom('lesson_versions').select(VERSION_COLUMNS).where('id', '=', versionId).executeTakeFirst();
@@ -68,17 +69,71 @@ export async function writePartial(db: Executor, versionId: string, content: str
 }
 
 /** Marks the version ready and makes it the lesson's current version. */
-export async function finishVersion(db: Executor, versionId: string, content: string, model: string) {
+export async function finishVersion(db: Executor, versionId: string, content: string, model: string, citations: CitationInput[] = []) {
   const row = await db
     .updateTable('lesson_versions')
     .set({ status: 'ready', content_md: content, model, completed_at: sql`now()` })
     .where('id', '=', versionId)
     .where('status', '=', 'generating')
-    .returning(['lesson_id'])
+    .returning(['lesson_id', 'path_id'])
     .executeTakeFirst();
   if (!row) return false;
+  if (citations.length > 0) {
+    // A source removed while the lesson was written: keep the citation as text, without links.
+    const live = new Set((await db.selectFrom('document_chunks').select('id').where('id', 'in', citations.map((c) => c.chunkId)).execute()).map((r) => r.id));
+    await db
+      .insertInto('lesson_citations')
+      .values(
+        citations.map((c) => ({
+          version_id: versionId,
+          path_id: row.path_id,
+          ordinal: c.ordinal,
+          source_id: live.has(c.chunkId) ? c.sourceId : null,
+          chunk_id: live.has(c.chunkId) ? c.chunkId : null,
+          source_title: c.sourceTitle.slice(0, 300),
+          page_start: c.pageStart,
+          page_end: c.pageEnd,
+          char_start: c.charStart,
+          char_end: c.charEnd,
+          quote: c.quote.slice(0, 4000),
+        })),
+      )
+      .execute();
+  }
   await db.updateTable('lessons').set({ current_version_id: versionId }).where('id', '=', row.lesson_id).execute();
   return true;
+}
+
+/** The checked citations of a lesson version written from sources, in order. */
+export async function listVersionCitations(db: Executor, versionId: string) {
+  return db
+    .selectFrom('lesson_citations')
+    .select(['ordinal', 'source_id', 'chunk_id', 'source_title', 'page_start', 'page_end', 'char_start', 'char_end', 'quote'])
+    .where('version_id', '=', versionId)
+    .orderBy('ordinal')
+    .execute();
+}
+
+/** The notebook passages a lesson of a course from sources is written from, in the order assigned. */
+export async function lessonPassages(db: Executor, lessonId: string) {
+  return db
+    .selectFrom('lesson_passages')
+    .innerJoin('document_chunks', 'document_chunks.id', 'lesson_passages.chunk_id')
+    .select(['lesson_passages.chunk_id', 'document_chunks.source_id', 'lesson_passages.position'])
+    .where('lesson_passages.lesson_id', '=', lessonId)
+    .orderBy('lesson_passages.position')
+    .execute();
+}
+
+/** How many passages each lesson of a path has (lessons with none are absent). */
+export async function passageCounts(db: Executor, pathId: string) {
+  const rows = await db
+    .selectFrom('lesson_passages')
+    .select(['lesson_id', (eb) => eb.fn.countAll<number>().as('n')])
+    .where('path_id', '=', pathId)
+    .groupBy('lesson_id')
+    .execute();
+  return new Map(rows.map((r) => [r.lesson_id, Number(r.n)]));
 }
 
 export async function failVersion(db: Executor, versionId: string) {

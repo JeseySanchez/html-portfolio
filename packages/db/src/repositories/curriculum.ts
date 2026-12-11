@@ -92,8 +92,12 @@ export interface NewPathInput {
       kind: LessonKind;
       estMinutes: number;
       objectives: { statement: string; bloomLevel: BloomLevel; conceptIds: string[] }[];
+      /** A course from sources: the notebook passages (chunks) this lesson is written from, in order. */
+      chunkIds?: string[];
     }[];
   }[];
+  /** Set for a course made from a notebook's sources (R5). */
+  notebookId?: string | null;
 }
 
 /** Inserts a complete path tree. Call inside a transaction. Returns the new path id. */
@@ -114,6 +118,7 @@ export async function insertPath(db: Executor, input: NewPathInput): Promise<str
       prompt_id: input.promptId,
       prompt_version: input.promptVersion,
       model: input.model,
+      notebook_id: input.notebookId ?? null,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -152,9 +157,34 @@ export async function insertPath(db: Executor, input: NewPathInput): Promise<str
             .execute();
         }
       }
+      const chunkIds = [...new Set(l.chunkIds ?? [])];
+      if (chunkIds.length > 0) {
+        await db
+          .insertInto('lesson_passages')
+          .values(chunkIds.map((chunk_id, i) => ({ lesson_id: lesson.id, path_id: path.id, chunk_id, position: i + 1 })))
+          .execute();
+      }
     }
   }
   return path.id;
+}
+
+/** Courses made from a notebook (R5), newest first, with their lesson count. */
+export async function listNotebookPaths(db: Executor, userId: string, notebookId: string) {
+  return db
+    .selectFrom('learning_paths as p')
+    .select([
+      'p.id',
+      'p.title',
+      'p.status',
+      'p.created_at',
+      (eb) => eb.selectFrom('lessons').select((e) => e.fn.countAll<number>().as('n')).whereRef('lessons.path_id', '=', 'p.id').as('lesson_count'),
+    ])
+    .where('p.owner_id', '=', userId)
+    .where('p.notebook_id', '=', notebookId)
+    .where('p.status', 'in', ['draft', 'active'])
+    .orderBy('p.created_at', 'desc')
+    .execute();
 }
 
 export async function listPaths(db: Executor, userId: string, statuses: PathStatus[] = ['draft', 'active']) {
@@ -189,9 +219,12 @@ export async function getPathTree(db: Executor, pathId: string) {
     .selectFrom('learning_paths as p')
     .leftJoin('subjects as s', 's.id', 'p.subject_id')
     .leftJoin('learning_goals as g', 'g.id', 'p.goal_id')
+    .leftJoin('notebooks as n', 'n.id', 'p.notebook_id')
     .select([
       'p.id',
       'p.owner_id',
+      'p.notebook_id',
+      'n.title as notebook_title',
       'p.title',
       'p.description',
       'p.status',

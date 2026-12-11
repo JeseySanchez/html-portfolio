@@ -11,6 +11,7 @@ import { AddNoteButton, BookmarkButton, LessonNotes } from '@/components/notes/n
 import { CompleteLesson, ReadingSettingsDialog, RewriteLesson } from '@/components/lessons/lesson-controls';
 import { LessonLive } from '@/components/lessons/lesson-live';
 import { ReadingTracker } from '@/components/lessons/reading-tracker';
+import { SourcesList } from '@/components/research/citation-sources';
 import { TutorPanel } from '@/components/tutor/tutor-panel';
 import { LessonMarkdown } from '@/lib/markdown/lesson-markdown';
 import { LESSON_KIND_LABEL } from '@/lib/paths';
@@ -97,6 +98,14 @@ export default async function LessonPage({ params }: { params: Promise<{ lessonI
         <h1 className="mt-3 max-w-[28ch] text-[clamp(1.875rem,4vw,2.75rem)] font-semibold leading-[1.1] tracking-[-0.02em]">{lesson.title}</h1>
         <p className="mt-3 text-sm text-ink-muted">
           Lesson {position.index + 1} of {position.total}, about {formatMinutes(lesson.estMinutes)}
+          {view.notebook && (
+            <>
+              . From your notebook{' '}
+              <Link href={`/notebooks/${view.notebook.id}`} className="font-medium text-ink underline-offset-4 hover:underline">
+                {view.notebook.title}
+              </Link>
+            </>
+          )}
         </p>
       </header>
 
@@ -126,15 +135,17 @@ export default async function LessonPage({ params }: { params: Promise<{ lessonI
             )}
             {canGenerate && view.canRewrite && !busy && <RewriteLesson lessonId={lesson.id} />}
             <p className="ml-auto text-xs text-ink-muted">
-              Written with AI{content.version > 1 ? `, version ${content.version}` : ''}. It can contain mistakes.
+              Written with AI{content.fromSources ? ' from your sources' : ''}
+              {content.version > 1 ? `, version ${content.version}` : ''}. It can contain mistakes.
             </p>
           </div>
           {(busy || live.state === 'failed') && <LessonLive lessonId={lesson.id} initial={live} canGenerate={canGenerate} mode="banner" />}
           {content.adjustment && <p className="mt-6 text-sm text-ink-muted">{ADJUSTMENT_NOTE[content.adjustment]}</p>}
           <ReadingTracker lessonId={lesson.id} articleId="lesson-body" resumeAt={resumeAt} />
           <article id="lesson-body" className="lm-lesson mt-8" {...readingAttrs}>
-            <LessonMarkdown markdown={content.markdown} />
+            <LessonMarkdown markdown={content.markdown} citations={content.fromSources ? view.citations : undefined} />
           </article>
+          {content.fromSources && <SourcesList citations={view.citations} id="lesson-sources" heading="h2" className="mt-10 max-w-[68ch] border-t border-line pt-4" />}
         </>
       ) : (
         <LessonLive lessonId={lesson.id} initial={live} canGenerate={canGenerate} readingAttrs={readingAttrs} />

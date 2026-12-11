@@ -6,6 +6,7 @@ import { EMBED_JOB, INGEST_JOB, PURGE_JOB } from '../services/research';
 import { embedSourceJob, enqueueMissingEmbeddings, ingestSourceJob, purgeStorageJob } from '../services/research-ingest';
 import { generateMaterialJob, MATERIAL_JOB } from '../services/study-materials';
 import { generateSourceCardsJob, generateSourceQuizJob, SOURCE_CARDS_JOB, SOURCE_QUIZ_JOB } from '../services/source-practice';
+import { generateNotebookCourseJob, NOTEBOOK_COURSE_JOB } from '../services/notebook-courses';
 import type { JobHandler } from './runner';
 
 export { JobError, runNextJob, type JobContext, type JobHandler, type RunnerOptions, type RunResult } from './runner';
@@ -22,6 +23,7 @@ export const JOB_HANDLERS: Record<string, JobHandler> = {
   [MATERIAL_JOB]: generateMaterialJob,
   [SOURCE_CARDS_JOB]: generateSourceCardsJob,
   [SOURCE_QUIZ_JOB]: generateSourceQuizJob,
+  [NOTEBOOK_COURSE_JOB]: generateNotebookCourseJob,
 };
 
 export { enqueueMissingEmbeddings };

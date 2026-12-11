@@ -24,3 +24,4 @@ export {
 } from './prompts/source-practice';
 export { buildStudyMaterialRequest, studyMaterialPrompt, STUDY_MATERIAL_KINDS, type StudyMaterialKindValue } from './prompts/study';
 export { VoyageEmbedder, VOYAGE_DEFAULT_MODEL, EMBEDDING_DIMENSIONS, EMBEDDING_BATCH, embeddingCostUsd } from './voyage';
+export { buildSourceLessonRequest, notebookCoursePrompt, notebookCourseRepairTurn, NotebookCourseSchema, sourceLessonPrompt, type NotebookCourseOutput, type NotebookCoursePromptInput } from './prompts/notebook-course';

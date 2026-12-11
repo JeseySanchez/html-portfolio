@@ -299,6 +299,43 @@ test.describe('research lab', () => {
     await expect(page.getByRole('heading', { name: 'No sources ready yet' })).toBeVisible();
   });
 
+  test('the notebook links to its course page', async ({ page }) => {
+    await page.goto('/design/research?view=notebook');
+    await expect(page.getByRole('link', { name: 'Make a course' })).toHaveAttribute('href', /\/notebooks\/[0-9a-f-]+\/course$/);
+  });
+
+  test('plans a course from chosen sources and levels, and lists the courses made', async ({ page }) => {
+    await page.goto('/design/research?view=course');
+    const plan = page.getByRole('button', { name: 'Plan the course' });
+    await expect(plan).toBeEnabled();
+    await expect(page.getByText('Reads about 102 pages in full, of the 200 pages one course can read.')).toBeVisible();
+    await page.getByLabel('Where the course should take you').selectOption('1');
+    await expect(plan).toBeDisabled();
+    await expect(page.getByText('Choose a target level above your current level.')).toBeVisible();
+    await page.getByLabel('Where the course should take you').selectOption('4');
+    for (const name of [/Molecular biology/, /Week 3/, /Osmosis, in my own words/]) await page.getByRole('checkbox', { name }).uncheck();
+    await expect(plan).toBeDisabled();
+    await expect(page.getByText('Choose at least one source.')).toBeVisible();
+    const courses = page.getByRole('region', { name: 'Courses from this notebook' });
+    await expect(courses.getByRole('link', { name: 'How cells move water and solutes' })).toHaveAttribute('href', /\/paths\/[0-9a-f-]+$/);
+    await expect(courses.getByText('Plan to review')).toBeVisible();
+    await expect(courses.getByText(/^9 lessons, made/)).toBeVisible();
+  });
+
+  test('shows a course being planned, one that failed, and why planning is off', async ({ page }) => {
+    await page.goto('/design/research?view=course-designing');
+    await expect(page.getByRole('progressbar', { name: 'Course progress' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Plan the course' })).toBeDisabled();
+    await expect(page.getByText('Your course is being planned.')).toBeVisible();
+    await page.goto('/design/research?view=course-failed');
+    await expect(page.getByText('We couldn’t build a consistent course from these sources. Try a narrower focus or different sources.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Plan the course' })).toBeEnabled();
+    await page.goto('/design/research?view=course-busy');
+    await expect(page.getByText('Another learning path is being prepared. Start this one when it has finished.')).toBeVisible();
+    await page.goto('/design/research?view=course-none');
+    await expect(page.getByRole('heading', { name: 'No sources ready yet' })).toBeVisible();
+  });
+
   test('the notebook links to its questions', async ({ page }) => {
     await page.goto('/design/research?view=notebook');
     await expect(page.getByRole('link', { name: 'Ask your sources' })).toHaveAttribute('href', /\/notebooks\/[0-9a-f-]+\/ask$/);
@@ -320,6 +357,10 @@ test.describe('research lab', () => {
     ['practice', 'dark'],
     ['practice-writing', 'light'],
     ['practice-none', 'dark'],
+    ['course', 'light'],
+    ['course', 'dark'],
+    ['course-designing', 'light'],
+    ['course-failed', 'dark'],
     ['', 'light'],
     ['search', 'light'],
     ['search', 'dark'],

@@ -16,6 +16,8 @@ export type AiFeature =
   | 'study_material'
   | 'source_flashcards'
   | 'source_quiz'
+  | 'notebook_course'
+  | 'source_lesson'
   | 'source_embedding'
   | 'search_query_embedding';
 

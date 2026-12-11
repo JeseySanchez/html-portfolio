@@ -220,10 +220,14 @@ CI: typecheck, lint, unit tests, RLS tests, Playwright smoke on preview.
   streams the model's Markdown into a `lesson_versions` row, saving the text every ~0.9 s; the page polls
   `/api/lessons/[id]/live` every 1.2 s and shows the text as it arrives (D-024). When the version is
   ready the page refreshes and the server renders the final lesson. While a learner reads a written
-  lesson, the next one is written ahead (D-039).
+  lesson, the next one is written ahead (D-039). A lesson of a path made from a notebook is written from
+  the passages stored for it in `lesson_passages`, through the cited stream, and keeps its checked
+  citations in `lesson_citations` (D-040).
 - **Rendering** (D-025): `react-markdown` (no raw HTML) + GFM + KaTeX + Shiki on the server; the live
   preview on the client skips math and highlighting. Callouts and self-check questions come from a small
-  remark plugin (`apps/web/src/lib/markdown/callouts.ts`).
+  remark plugin (`apps/web/src/lib/markdown/callouts.ts`). Lessons of a course from a notebook (D-040)
+  carry `[[n]]` citation markers: the server renderer turns them into chips under a per-render nonce, using
+  `lib/markdown/citations.tsx`, which has no `'use client'` so server and client renderers share it.
 - **Rewrites:** the learner can ask for a simpler, deeper, example-rich or different explanation. Each
   is a new immutable version; the previous one stays readable until the new one is ready.
 - **Progress:** `lesson_progress` stores reading time (heartbeats only while the tab is visible), the

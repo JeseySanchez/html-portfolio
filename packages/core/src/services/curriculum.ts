@@ -7,6 +7,8 @@ import { assertAiAllowed, assertWithinBudget, modelFor } from './ai-usage';
 import { ServiceError, validationError, type ServiceContext } from './context';
 
 export const CURRICULUM_JOB = 'curriculum.generate';
+/** A course from a notebook's sources (R5); declared here so path generations list both. */
+export const NOTEBOOK_COURSE_JOB = 'notebook_course.generate';
 
 // Compile-time guarantee that the model's output type is what the domain validates.
 const assertDraftShape = (o: CurriculumOutput): CurriculumDraft => o;
@@ -43,7 +45,7 @@ export async function requestPath(ctx: ServiceContext, userId: string, raw: unkn
     if (subjectId && !(await subjects.subjectExists(tx, subjectId))) {
       throw new ServiceError('validation', 'Please correct the highlighted fields.', { subjectId: ['Choose a subject from the list'] });
     }
-    const open = await jobs.listOpenJobs(tx, userId, CURRICULUM_JOB);
+    const open = [...(await jobs.listOpenJobs(tx, userId, CURRICULUM_JOB)), ...(await jobs.listOpenJobs(tx, userId, NOTEBOOK_COURSE_JOB))];
     if (open.length > 0) throw new ServiceError('conflict', 'A learning path is already being prepared. Wait for it to finish before starting another.');
     const prefs = await profiles.getPreferences(tx, userId);
     return { subjectId, prefs };
@@ -75,7 +77,11 @@ export async function getGeneration(ctx: ServiceContext, userId: string, jobId: 
 
 /** Generations to show on the paths page: anything in progress, plus failures from the last day. */
 export async function listGenerations(ctx: ServiceContext, userId: string) {
-  const recent = await asUser(ctx.db, userId, (tx) => jobs.listRecentJobs(tx, userId, CURRICULUM_JOB, 5));
+  const recent = await asUser(ctx.db, userId, async (tx) =>
+    [...(await jobs.listRecentJobs(tx, userId, CURRICULUM_JOB, 5)), ...(await jobs.listRecentJobs(tx, userId, NOTEBOOK_COURSE_JOB, 5))]
+      .sort((a, b) => b.created_at.getTime() - a.created_at.getTime())
+      .slice(0, 5),
+  );
   const dayAgo = ctx.now().getTime() - 86_400_000;
   return recent.filter((j) => j.status === 'queued' || j.status === 'running' || (j.status === 'failed' && j.created_at.getTime() > dayAgo));
 }
@@ -140,11 +146,27 @@ export const generateCurriculumJob: JobHandler = async ({ ctx, job, progress, ca
 
   await progress(85, 'Saving your path');
   if (await cancelled()) return { cancelled: true };
-  const pathId = await savePath(ctx, userId, p, result.curriculum, { model: record.model, jobId: job.id });
+  const pathId = await savePath(ctx, userId, { subjectId: p.subjectId, goalId: p.goalId, notebookId: null }, result.curriculum, {
+    model: record.model,
+    jobId: job.id,
+    promptId: curriculumPrompt.id,
+    promptVersion: curriculumPrompt.version,
+  });
   return { pathId };
 };
 
-async function savePath(ctx: ServiceContext, userId: string, p: JobPayload, c: NormalizedCurriculum, meta: { model: string; jobId: string }) {
+/**
+ * Saves a generated curriculum as a draft path: concepts into the shared graph (cycles refused), then the
+ * path tree. A course from sources also passes its notebook and each lesson's passages (by module, then lesson).
+ */
+export async function savePath(
+  ctx: ServiceContext,
+  userId: string,
+  p: { subjectId: string | null; goalId: string | null; notebookId: string | null },
+  c: NormalizedCurriculum,
+  meta: { model: string; jobId: string; promptId: string; promptVersion: number },
+  lessonChunkIds?: string[][][],
+) {
   return asSystem(ctx.db, async (tx) => {
     // Serialise writers per subject so concurrent generations cannot jointly create a cycle.
     await curriculum.lockConceptGraph(tx, p.subjectId);
@@ -169,15 +191,17 @@ async function savePath(ctx: ServiceContext, userId: string, p: JobPayload, c: N
       levelTo: c.levelTo,
       estimatedMinutes: c.estimatedMinutes,
       generationJobId: meta.jobId,
-      promptId: curriculumPrompt.id,
-      promptVersion: curriculumPrompt.version,
+      promptId: meta.promptId,
+      promptVersion: meta.promptVersion,
       model: meta.model,
+      notebookId: p.notebookId,
       prerequisiteConceptIds: c.assumedSlugs.map(id),
-      modules: c.modules.map((m) => ({
+      modules: c.modules.map((m, mi) => ({
         title: m.title,
         summary: m.summary,
         milestone: m.milestone,
-        lessons: m.lessons.map((l) => ({
+        lessons: m.lessons.map((l, li) => ({
+          chunkIds: lessonChunkIds?.[mi]?.[li],
           title: l.title,
           kind: l.kind,
           estMinutes: l.estMinutes,

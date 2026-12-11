@@ -476,3 +476,33 @@ Architecture Decision Records (lightweight). Status values: **Proposed** (awaiti
 - **Jobs:** the same `lesson.generate` job (payload `prewrite: true`) and the same idempotency key as a
   first open, so opening the lesson while it is being written joins that job and shows its progress.
 - **Not done:** bulk writing at half price; a learner setting to turn this off.
+
+### D-040: A course from a notebook: each lesson written from its own passages, with checked citations
+- **Status:** Accepted (2026-12-25), Research Lab R5. The owner chose: lessons are written from **their own
+  passages** (not the whole sources for every lesson, nor a search per lesson), and teaching **beyond the
+  sources is allowed when clearly marked** (a paragraph starting "Beyond your sources:").
+- **Flow:** on *Make a course* the learner picks sources (read whole, capped at about 200 pages as in D-037),
+  current and target level and an optional focus. The `notebook_course.generate` job sends the sources once as
+  numbered passages in a cached context block and asks for a curriculum (the same schema as a path) whose
+  lessons each list the passages they teach from. The result is a **draft path** that goes through the usual
+  review, edit and accept flow; the job is followed on `/paths/generating/{job}`.
+- **Checks:** the usual curriculum checks, then per lesson: passage numbers must exist (at most 12 kept); an
+  exercise or review with none takes the module's earlier lessons' passages; a lesson with none, or (without
+  a focus) a course using under 30% of the passages, is sent back once (one repair round); a design that still
+  fails ends the job with a plain message and saves nothing.
+- **Schema:** `learning_paths.notebook_id` (set null when the notebook is deleted); `lesson_passages`
+  (lesson, chunk, position; cascades with the chunk); `lesson_citations` per lesson version, in the shape of
+  `research_citations`, keeping the quote when its source goes. Concepts get no subject (null), like a path
+  whose subject Lumen couldn't pick.
+- **Lesson writing:** a lesson of such a path with passages left is written by `source_lesson@1` through
+  `streamCited` (passages as `search_result` blocks, citations enabled), checked and assembled as in R3/R4a;
+  only citations that check out are stored, and a lesson needs at least 80 words. With no passages left (its
+  sources removed) or a model without citations, it is written like any other lesson (`lesson@1`). Citation
+  markers are stripped where lesson text feeds other prompts (tutor, quizzes, cards), and hidden while a
+  lesson is still streaming.
+- **Limits and cost:** the `ai_curriculum` rate limit and the rule of one path being prepared at a time cover
+  courses too; lessons use `ai_lesson` and the D-039 write-ahead. `claude-opus-5-5`: course design at high
+  effort with 32k output (about $0.40–0.60 at the cap), each lesson at medium effort with 16k output (about
+  $0.10–0.15).
+- **Not done:** linking a course's concepts to existing concepts in the knowledge graph; learner-model credit
+  specific to sources; regenerating a course when sources change.

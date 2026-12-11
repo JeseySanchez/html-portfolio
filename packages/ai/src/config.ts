@@ -23,4 +23,6 @@ export const FEATURE_ROUTES: Record<TextFeature, FeatureRoute> = {
   study_material: { model: 'claude-opus-5-5', effort: 'medium', maxTokens: 16_000 },
   source_flashcards: { model: 'claude-opus-5-5', effort: 'medium', maxTokens: 12_000 },
   source_quiz: { model: 'claude-opus-5-5', effort: 'medium', maxTokens: 16_000 },
+  notebook_course: { model: 'claude-opus-5-5', effort: 'high', maxTokens: 32_000 },
+  source_lesson: { model: 'claude-opus-5-5', effort: 'medium', maxTokens: 16_000 },
 };

@@ -1,7 +1,9 @@
 import 'server-only';
 import rehypeShikiFromHighlighter from '@shikijs/rehype/core';
+import { randomUUID } from 'node:crypto';
 import { MarkdownAsync } from 'react-markdown';
 import { createHighlighter, type Highlighter } from 'shiki';
+import { citedMarkdown, type ChipCitation } from './citations';
 import { markdownComponents } from './components';
 import { rehypeHeadingIds, rehypeMath, remarkPlugins } from './plugins';
 
@@ -12,9 +14,13 @@ function getHighlighter() {
   return highlighter;
 }
 
-/** Full lesson rendering (server only): Markdown, GFM tables, KaTeX math, Shiki code, callouts. */
-export async function LessonMarkdown({ markdown }: { markdown: string }) {
+/**
+ * Full lesson rendering (server only): Markdown, GFM tables, KaTeX math, Shiki code, callouts. A lesson
+ * written from a notebook's sources passes its citations, and its markers become chips.
+ */
+export async function LessonMarkdown({ markdown, citations }: { markdown: string; citations?: ChipCitation[] }) {
   const hl = await getHighlighter();
+  const cited = citations ? citedMarkdown(markdown, citations, randomUUID().replace(/-/g, '')) : null;
   return (
     <MarkdownAsync
       remarkPlugins={remarkPlugins}
@@ -27,9 +33,9 @@ export async function LessonMarkdown({ markdown }: { markdown: string }) {
           { themes: { light: 'github-light', dark: 'github-dark' }, defaultColor: 'light', lazy: true, fallbackLanguage: 'text', addLanguageClass: true },
         ],
       ]}
-      components={markdownComponents}
+      components={cited?.components ?? markdownComponents}
     >
-      {markdown}
+      {cited?.source ?? markdown}
     </MarkdownAsync>
   );
 }

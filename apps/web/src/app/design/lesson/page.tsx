@@ -1,5 +1,6 @@
 import 'katex/dist/katex.min.css';
 import { notFound } from 'next/navigation';
+import { SourcesList } from '@/components/research/citation-sources';
 import { LessonMarkdown } from '@/lib/markdown/lesson-markdown';
 
 export const metadata = { title: 'Lesson typography' };
@@ -61,8 +62,35 @@ A plain block quote looks like this:
 > Data is not information.
 `;
 
-export default function LessonTypographyPage() {
+const SID = '00000000-0000-4000-8000-000000000011';
+const CITED = `Water crosses a cell membrane by osmosis: it moves toward the side with more dissolved solute [[1]]. A red blood cell placed in pure water therefore swells, and may burst [[2]].
+
+Beyond your sources: think of a sponge dropped into syrup rather than into water. The syrup side "pulls" water out, which is the same reason a cell in salty water shrinks.
+
+## Why it matters
+
+Cells control their volume by moving solutes, and water follows [[1]]. One claim here could not be matched to your notes, so its citation was removed [[?]].
+`;
+const CITATIONS = [
+  { ordinal: 1, sourceId: SID, sourceTitle: 'Molecular biology of the cell, chapter 11', pageStart: 612, pageEnd: 612, at: 120, len: 64, quote: 'Water moves across the membrane toward the region of higher solute concentration.' },
+  { ordinal: 2, sourceId: null, sourceTitle: 'Old lecture handout', pageStart: 3, pageEnd: 4, at: 0, len: 40, quote: 'A red cell in distilled water swells and lyses.' },
+];
+
+/** ?view=cited shows a lesson written from a notebook's sources: chips, a "beyond your sources" paragraph, the sources list. */
+export default async function LessonTypographyPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   if (process.env.NODE_ENV === 'production' && process.env.LUMEN_DESIGN_GALLERY !== 'true') notFound();
+  if ((await searchParams).view === 'cited') {
+    return (
+      <main className="mx-auto max-w-4xl px-5 py-12 sm:px-10">
+        <h1 className="text-[clamp(1.875rem,4vw,2.75rem)] font-semibold leading-[1.1] tracking-[-0.02em]">What osmosis does</h1>
+        <p className="mt-3 text-sm text-ink-muted">Lesson 1 of 14, about 15 minutes. From your notebook Cell biology</p>
+        <article className="lm-lesson mt-8" data-font="serif" data-width="standard" data-spacing="standard">
+          <LessonMarkdown markdown={CITED} citations={CITATIONS} />
+        </article>
+        <SourcesList citations={CITATIONS} id="lesson-sources" heading="h2" className="mt-10 max-w-[68ch] border-t border-line pt-4" />
+      </main>
+    );
+  }
   return (
     <main className="mx-auto max-w-4xl px-5 py-12 sm:px-10">
       <h1 className="text-[clamp(1.875rem,4vw,2.75rem)] font-semibold leading-[1.1] tracking-[-0.02em]">Mean and median</h1>

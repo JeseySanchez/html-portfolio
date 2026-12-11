@@ -208,6 +208,8 @@ export interface LearningPathsTable {
   accepted_at: Date | null;
   created_at: CreatedAt;
   updated_at: Generated<Date>;
+  /** Set when the path was made from a notebook's sources (R5). */
+  notebook_id: string | null;
 }
 
 export interface PathPrerequisitesTable {
@@ -255,6 +257,30 @@ export interface LessonVersionsTable {
   generation_job_id: string | null;
   created_at: CreatedAt;
   completed_at: Date | null;
+}
+
+/** Passages of a notebook a lesson of a course from sources is written from (R5, D-040). */
+export interface LessonPassagesTable {
+  lesson_id: string;
+  path_id: string;
+  chunk_id: string;
+  position: number;
+}
+
+/** Checked citations of a lesson version written from sources (R5). */
+export interface LessonCitationsTable {
+  id: Generated<string>;
+  version_id: string;
+  path_id: string;
+  ordinal: number;
+  source_id: string | null;
+  chunk_id: string | null;
+  source_title: string;
+  page_start: number | null;
+  page_end: number | null;
+  char_start: number;
+  char_end: number;
+  quote: string;
 }
 
 export type LessonProgressStatus = 'in_progress' | 'completed';
@@ -436,6 +462,8 @@ export interface Database {
   objective_concepts: ObjectiveConceptsTable;
   enrollments: EnrollmentsTable;
   lesson_versions: LessonVersionsTable;
+  lesson_passages: LessonPassagesTable;
+  lesson_citations: LessonCitationsTable;
   lesson_progress: LessonProgressTable;
   conversations: ConversationsTable;
   messages: MessagesTable;

@@ -1,4 +1,10 @@
-import { AiError, buildTutorPayload, tutorPrompt, type AiObserver, type AiRequestRecord } from '@lumen/ai';
+import {
+  AiError,
+  buildTutorPayload,
+  tutorPrompt,
+  type AiObserver,
+  type AiRequestRecord,
+} from '@lumen/ai';
 import { asSystem, asUser, lessons, profiles, tutor } from '@lumen/db';
 import {
   historyFromMessages,
@@ -8,6 +14,7 @@ import {
   tutorFeedbackSchema,
   tutorMessageSchema,
   type TutorModeOption,
+  withoutCitationMarkers,
 } from '../domain';
 import { assertAiAllowed, ledgerObserver } from './ai-usage';
 import { ServiceError, validationError, type ServiceContext } from './context';
@@ -25,7 +32,13 @@ const PARTIAL_WRITE_MS = 1500;
 /** History loaded from the database; the prompt builder trims it further to its budget. */
 const HISTORY_LOAD = 40;
 
-function toTurn(m: { role: 'user' | 'assistant'; content: string; status: 'streaming' | 'complete' | 'stopped' | 'failed'; mode: TutorModeOption; quote: string | null }) {
+function toTurn(m: {
+  role: 'user' | 'assistant';
+  content: string;
+  status: 'streaming' | 'complete' | 'stopped' | 'failed';
+  mode: TutorModeOption;
+  quote: string | null;
+}) {
   return { role: m.role, content: m.content, status: m.status, mode: m.mode, quote: m.quote };
 }
 
@@ -36,7 +49,9 @@ export async function getConversation(ctx: ServiceContext, userId: string, lesso
     const { ordered, index } = await loadOwnedLesson(tx, userId, lessonId);
     const entry = ordered[index]!;
     const conversation = await tutor.findConversation(tx, userId, lessonId);
-    const messages = conversation ? await tutor.listMessages(tx, conversation.id, TUTOR_CONVERSATION_LIMIT) : [];
+    const messages = conversation
+      ? await tutor.listMessages(tx, conversation.id, TUTOR_CONVERSATION_LIMIT)
+      : [];
     const staleBefore = ctx.now().getTime() - TUTOR_STALE_REPLY_SEC * 1000;
     return {
       available: ctx.createTextModel !== null,
@@ -47,7 +62,10 @@ export async function getConversation(ctx: ServiceContext, userId: string, lesso
         mode: m.mode,
         quote: m.quote,
         // An answer that stopped streaming long ago was abandoned; show it as failed.
-        status: m.status === 'streaming' && m.created_at.getTime() < staleBefore ? ('failed' as const) : m.status,
+        status:
+          m.status === 'streaming' && m.created_at.getTime() < staleBefore
+            ? ('failed' as const)
+            : m.status,
         feedback: m.feedback,
       })),
       suggestions: suggestedQuestions(entry.title, entry.objectives[0]?.statement ?? null),
@@ -61,7 +79,12 @@ export type TutorConversationView = Awaited<ReturnType<typeof getConversation>>;
  * Validates and stores the learner's question, then returns the answer as a stream of events.
  * Setup errors (validation, limits, a reply already in progress) throw ServiceError before streaming.
  */
-export async function startTurn(ctx: ServiceContext, userId: string, lessonId: string, raw: unknown) {
+export async function startTurn(
+  ctx: ServiceContext,
+  userId: string,
+  lessonId: string,
+  raw: unknown,
+) {
   assertUuid(lessonId);
   const parsed = tutorMessageSchema.safeParse(raw);
   if (!parsed.success) throw validationError(parsed.error.issues);
@@ -70,16 +93,36 @@ export async function startTurn(ctx: ServiceContext, userId: string, lessonId: s
   const loaded = await asUser(ctx.db, userId, async (tx) => {
     const { tree, ordered, index } = await loadOwnedLesson(tx, userId, lessonId);
     const entry = ordered[index]!;
-    const version = entry.current_version_id ? await lessons.getVersion(tx, entry.current_version_id) : undefined;
-    if (!version || version.status !== 'ready') throw new ServiceError('conflict', 'The tutor is available once this lesson has been written.');
+    const version = entry.current_version_id
+      ? await lessons.getVersion(tx, entry.current_version_id)
+      : undefined;
+    if (!version || version.status !== 'ready')
+      throw new ServiceError(
+        'conflict',
+        'The tutor is available once this lesson has been written.',
+      );
     const prefs = await profiles.getPreferences(tx, userId);
-    return { tree, entry, markdown: version.content_md, style: prefs?.explanation_style ?? 'balanced' };
+    return {
+      tree,
+      entry,
+      markdown: withoutCitationMarkers(version.content_md),
+      style: prefs?.explanation_style ?? 'balanced',
+    };
   });
 
-  await assertAiAllowed(ctx, userId, 'ai_tutor', 'You have sent the tutor a lot of messages in the last hour. Please take a short break and try again.');
+  await assertAiAllowed(
+    ctx,
+    userId,
+    'ai_tutor',
+    'You have sent the tutor a lot of messages in the last hour. Please take a short break and try again.',
+  );
 
   const { ids, stored } = await asSystem(ctx.db, async (tx) => {
-    const conversation = await tutor.ensureConversation(tx, { userId, lessonId, pathId: loaded.tree.id });
+    const conversation = await tutor.ensureConversation(tx, {
+      userId,
+      lessonId,
+      pathId: loaded.tree.id,
+    });
     await tutor.lockConversation(tx, conversation.id);
     await tutor.failStaleReplies(tx, conversation.id, TUTOR_STALE_REPLY_SEC);
     if (await tutor.activeReply(tx, conversation.id, TUTOR_STALE_REPLY_SEC)) {
@@ -101,7 +144,10 @@ export async function startTurn(ctx: ServiceContext, userId: string, lessonId: s
     return { ids, stored };
   });
 
-  const history = [...historyFromMessages(stored.map(toTurn)), { role: 'user' as const, content: input.content, mode: input.mode, quote: input.quote }];
+  const history = [
+    ...historyFromMessages(stored.map(toTurn)),
+    { role: 'user' as const, content: input.content, mode: input.mode, quote: input.quote },
+  ];
   const payload = buildTutorPayload(
     {
       pathTitle: loaded.tree.title,
@@ -119,7 +165,11 @@ export async function startTurn(ctx: ServiceContext, userId: string, lessonId: s
   );
 
   async function* stream(signal?: AbortSignal): AsyncGenerator<TutorStreamEvent> {
-    yield { type: 'start', userMessageId: ids.userMessageId, assistantMessageId: ids.assistantMessageId };
+    yield {
+      type: 'start',
+      userMessageId: ids.userMessageId,
+      assistantMessageId: ids.assistantMessageId,
+    };
     const messageId = ids.assistantMessageId;
     let record: AiRequestRecord | null = null;
     const ledger = ledgerObserver(ctx, userId);
@@ -134,7 +184,9 @@ export async function startTurn(ctx: ServiceContext, userId: string, lessonId: s
           content,
           status,
           model: r?.model ?? null,
-          inputTokens: r ? r.usage.inputTokens + r.usage.cacheReadTokens + r.usage.cacheWriteTokens : null,
+          inputTokens: r
+            ? r.usage.inputTokens + r.usage.cacheReadTokens + r.usage.cacheWriteTokens
+            : null,
           outputTokens: r?.usage.outputTokens ?? null,
         }),
       );
@@ -168,7 +220,9 @@ export async function startTurn(ctx: ServiceContext, userId: string, lessonId: s
         return;
       }
       if (!(error instanceof AiError)) console.error('[tutor] reply failed', error);
-      await finish(text, 'failed').catch((e) => console.error('[tutor] could not record failure', e));
+      await finish(text, 'failed').catch((e) =>
+        console.error('[tutor] could not record failure', e),
+      );
       yield { type: 'error', message: tutorFailureMessage(error) };
     }
   }
@@ -178,8 +232,10 @@ export async function startTurn(ctx: ServiceContext, userId: string, lessonId: s
 
 export function tutorFailureMessage(error: unknown): string {
   if (error instanceof AiError) {
-    if (error.code === 'refused') return 'The tutor can’t help with that request. Try asking about the lesson in a different way.';
-    if (error.code === 'truncated') return 'The answer was too long and was cut off. Ask for a shorter explanation.';
+    if (error.code === 'refused')
+      return 'The tutor can’t help with that request. Try asking about the lesson in a different way.';
+    if (error.code === 'truncated')
+      return 'The answer was too long and was cut off. Ask for a shorter explanation.';
     if (error.code === 'not_configured') return 'The tutor is not available right now.';
     if (error.retryable) return 'The tutor is busy right now. Please try again in a moment.';
   }
@@ -190,7 +246,9 @@ export function tutorFailureMessage(error: unknown): string {
 export async function setFeedback(ctx: ServiceContext, userId: string, raw: unknown) {
   const parsed = tutorFeedbackSchema.safeParse(raw);
   if (!parsed.success) throw new ServiceError('validation', 'That rating could not be saved.');
-  const ok = await asUser(ctx.db, userId, (tx) => tutor.setFeedback(tx, parsed.data.messageId, parsed.data.feedback));
+  const ok = await asUser(ctx.db, userId, (tx) =>
+    tutor.setFeedback(tx, parsed.data.messageId, parsed.data.feedback),
+  );
   if (!ok) throw new ServiceError('not_found', 'That answer could not be found.');
 }
 
@@ -201,7 +259,10 @@ export async function clearConversation(ctx: ServiceContext, userId: string, les
     const conversation = await tutor.findConversation(tx, userId, lessonId);
     if (!conversation) return;
     if (await tutor.activeReply(tx, conversation.id, TUTOR_STALE_REPLY_SEC)) {
-      throw new ServiceError('conflict', 'Wait for the tutor to finish answering, then clear the conversation.');
+      throw new ServiceError(
+        'conflict',
+        'Wait for the tutor to finish answering, then clear the conversation.',
+      );
     }
     await tutor.deleteConversation(tx, userId, lessonId);
   });

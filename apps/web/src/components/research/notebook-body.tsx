@@ -1,6 +1,6 @@
 import { formatBytes } from '@lumen/core/domain';
 import { buttonVariants } from '@lumen/ui';
-import { BookOpenText, Layers, MessageSquareText } from 'lucide-react';
+import { BookOpenText, Layers, MessageSquareText, Route } from 'lucide-react';
 import Link from 'next/link';
 import type { NotebookView, SearchResponse } from '@/lib/research-types';
 import { DeleteNotebook, EditNotebook } from './notebook-controls';
@@ -49,6 +49,11 @@ export function NotebookBody({ view, search }: { view: NotebookView; search?: No
           {sources.length > 0 && (
             <Link href={`/notebooks/${notebook.id}/practice`} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
               <Layers aria-hidden className="size-4" /> Cards and quizzes
+            </Link>
+          )}
+          {sources.length > 0 && (
+            <Link href={`/notebooks/${notebook.id}/course`} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+              <Route aria-hidden className="size-4" /> Make a course
             </Link>
           )}
           <EditNotebook notebook={notebook} />

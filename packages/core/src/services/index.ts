@@ -26,4 +26,6 @@ export type { NotebooksView, NotebookView, SourceRowView, ReaderView, SourceDisp
 export * as studyMaterialService from './study-materials';
 export type { MaterialsPanelView, MaterialView, MaterialLive, MaterialRowView, MaterialSourceOption } from './study-materials';
 export * as sourcePracticeService from './source-practice';
+export * as notebookCoursesService from './notebook-courses';
 export type { PracticePanelView, PracticeJobView, SourceCardView, SourceQuizRowView } from './source-practice';
+export type { CoursePanelView, CourseJobView, NotebookCourseRow } from './notebook-courses';

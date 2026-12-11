@@ -17,12 +17,17 @@ export default async function GeneratingPage({ params }: { params: Promise<{ job
     throw error;
   });
   const status = toGenerationStatus(job);
+  const fromSources = job.kind === 'notebook_course.generate';
   if (status.status === 'succeeded' && status.pathId) redirect(`/paths/${status.pathId}`);
 
   return (
     <>
-      <h1 className="text-3xl font-semibold">Preparing your learning path</h1>
-      <p className="mt-3 max-w-[60ch] text-ink-muted">Lumen is choosing the concepts you need, putting them in a sensible order and checking that nothing is taught before what it depends on.</p>
+      <h1 className="text-3xl font-semibold">{fromSources ? 'Preparing your course' : 'Preparing your learning path'}</h1>
+      <p className="mt-3 max-w-[60ch] text-ink-muted">
+        {fromSources
+          ? 'Lumen is reading your sources, choosing what to teach from them, putting it in a sensible order and giving each lesson the passages it will be written from.'
+          : 'Lumen is choosing the concepts you need, putting them in a sensible order and checking that nothing is taught before what it depends on.'}
+      </p>
       <div className="mt-10 max-w-2xl">
         <GenerationProgress jobId={jobId} initial={status} />
       </div>

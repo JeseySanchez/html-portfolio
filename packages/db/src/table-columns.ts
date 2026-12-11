@@ -96,10 +96,13 @@ export const TABLE_COLUMNS = {
     'accepted_at',
     'created_at',
     'updated_at',
+    'notebook_id',
   ],
   path_prerequisites: ['path_id', 'concept_id'],
   modules: ['id', 'path_id', 'position', 'title', 'summary', 'milestone', 'created_at'],
   lessons: ['id', 'module_id', 'path_id', 'position', 'title', 'kind', 'est_minutes', 'created_at', 'current_version_id'],
+  lesson_passages: ['lesson_id', 'path_id', 'chunk_id', 'position'],
+  lesson_citations: ['id', 'version_id', 'path_id', 'ordinal', 'source_id', 'chunk_id', 'source_title', 'page_start', 'page_end', 'char_start', 'char_end', 'quote'],
   lesson_versions: [
     'id',
     'lesson_id',

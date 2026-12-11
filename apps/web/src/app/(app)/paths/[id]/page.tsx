@@ -71,6 +71,16 @@ export default async function PathPage({ params }: { params: Promise<{ id: strin
               For your goal <span className="text-ink">{path.goal_title}</span>.
             </>
           )}
+          {path.notebook_id && (
+            <>
+              {' '}
+              Taught from your notebook{' '}
+              <Link href={`/notebooks/${path.notebook_id}`} className="font-medium text-ink underline-offset-4 hover:underline">
+                {path.notebook_title}
+              </Link>
+              , each lesson citing its sources.
+            </>
+          )}
         </p>
         {draft && (
           <div className="mt-2">

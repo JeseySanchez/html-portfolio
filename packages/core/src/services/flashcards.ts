@@ -1,5 +1,14 @@
 import { flashcardsPrompt, trimLessonForContext } from '@lumen/ai';
-import { asSystem, asUser, flashcards, jobs, learner, lessons, research, type Executor } from '@lumen/db';
+import {
+  asSystem,
+  asUser,
+  flashcards,
+  jobs,
+  learner,
+  lessons,
+  research,
+  type Executor,
+} from '@lumen/db';
 import { z } from 'zod';
 import {
   AI_CARDS_PER_SET,
@@ -17,8 +26,14 @@ import {
   type CardState,
   type CardType,
   STUDY,
+  withoutCitationMarkers,
 } from '../domain';
-import { previewIntervals, reviewSchedule, type ReviewRating, type StoredSchedule } from '../domain/srs';
+import {
+  previewIntervals,
+  reviewSchedule,
+  type ReviewRating,
+  type StoredSchedule,
+} from '../domain/srs';
 import { JobError, type JobHandler } from '../jobs/runner';
 import { assertAiAllowed, assertWithinBudget, modelFor } from './ai-usage';
 import { ServiceError, validationError, type ServiceContext } from './context';
@@ -30,7 +45,13 @@ export const FLASHCARDS_JOB = 'flashcards.generate';
 
 const CARD_NOT_FOUND = 'This card no longer exists.';
 const NOTEBOOK_NOT_FOUND = 'This notebook doesn’t exist or isn’t yours.';
-type DeckCounts = { total: number; due: number; newCards: number; suspended: number; nextDue: Date | null };
+type DeckCounts = {
+  total: number;
+  due: number;
+  newCards: number;
+  suspended: number;
+  nextDue: Date | null;
+};
 const PATH_NOT_FOUND = 'This learning path doesn’t exist or isn’t yours.';
 const LESSON_MATERIAL_CHARS = 20_000;
 const DAY_MS = 86_400_000;
@@ -42,7 +63,10 @@ const uuid = z.uuid();
 /** The database caps cards per learner (trigger); say so plainly. */
 function mapCap(error: unknown): never {
   if (error instanceof Error && /limit reached/.test(error.message)) {
-    throw new ServiceError('conflict', 'You’ve reached the limit for flashcards. Delete some old ones to add more.');
+    throw new ServiceError(
+      'conflict',
+      'You’ve reached the limit for flashcards. Delete some old ones to add more.',
+    );
   }
   throw error;
 }
@@ -85,14 +109,18 @@ export async function getLessonCards(ctx: ServiceContext, userId: string, lesson
     ]);
     const cards = rows.map(cardView);
     const jobOpen = job && (job.status === 'queued' || job.status === 'running');
-    const jobFailed = job && job.status === 'failed' && !rows.some((r) => r.origin === 'ai' && r.created_at > job.created_at);
+    const jobFailed =
+      job &&
+      job.status === 'failed' &&
+      !rows.some((r) => r.origin === 'ai' && r.created_at > job.created_at);
     return {
       lessonId,
       pathId: tree.id,
       cards,
       job: jobOpen || jobFailed ? job : null,
       hasMaterial: ordered[index]!.current_version_id !== null,
-      canGenerate: counts.aiSets < MAX_AI_CARD_SETS && counts.cards + AI_CARDS_PER_SET <= CARDS_PER_LESSON,
+      canGenerate:
+        counts.aiSets < MAX_AI_CARD_SETS && counts.cards + AI_CARDS_PER_SET <= CARDS_PER_LESSON,
       canAdd: counts.cards < CARDS_PER_LESSON,
       aiAvailable: ctx.createTextModel !== null,
     };
@@ -100,23 +128,38 @@ export async function getLessonCards(ctx: ServiceContext, userId: string, lesson
 }
 export type LessonCardsView = Awaited<ReturnType<typeof getLessonCards>>;
 
-export async function createCard(ctx: ServiceContext, userId: string, lessonId: string, raw: unknown) {
+export async function createCard(
+  ctx: ServiceContext,
+  userId: string,
+  lessonId: string,
+  raw: unknown,
+) {
   assertUuid(lessonId);
   const parsed = cardInputSchema.safeParse(raw);
   if (!parsed.success) throw validationError(parsed.error.issues);
   return asUser(ctx.db, userId, async (tx) => {
     const { tree } = await loadOwnedLesson(tx, userId, lessonId);
     if ((await flashcards.countForLesson(tx, userId, lessonId)).cards >= CARDS_PER_LESSON) {
-      throw new ServiceError('conflict', `A lesson can have up to ${CARDS_PER_LESSON} cards. Delete some first.`);
+      throw new ServiceError(
+        'conflict',
+        `A lesson can have up to ${CARDS_PER_LESSON} cards. Delete some first.`,
+      );
     }
-    return flashcards.createCard(tx, { userId, lessonId, pathId: tree.id, ...parsed.data }).catch(mapCap);
+    return flashcards
+      .createCard(tx, { userId, lessonId, pathId: tree.id, ...parsed.data })
+      .catch(mapCap);
   });
 }
 
 const suspendSchema = z.object({ suspended: z.boolean() }).strict();
 
 /** Edits a card's text, or suspends/unsuspends it. Editing keeps its schedule. */
-export async function updateCard(ctx: ServiceContext, userId: string, cardId: string, raw: unknown) {
+export async function updateCard(
+  ctx: ServiceContext,
+  userId: string,
+  cardId: string,
+  raw: unknown,
+) {
   assertUuid(cardId);
   const suspend = suspendSchema.safeParse(raw);
   let patch: { front?: string; back?: string; suspended?: boolean };
@@ -131,7 +174,11 @@ export async function updateCard(ctx: ServiceContext, userId: string, cardId: st
     if (!existing) throw new ServiceError('not_found', CARD_NOT_FOUND);
     if (patch.front !== undefined) {
       // The type is fixed at creation; re-validate the text against it.
-      const check = cardInputSchema.safeParse({ type: existing.type, front: patch.front, back: patch.back });
+      const check = cardInputSchema.safeParse({
+        type: existing.type,
+        front: patch.front,
+        back: patch.back,
+      });
       if (!check.success) throw validationError(check.error.issues);
     }
     const row = await flashcards.updateCard(tx, userId, cardId, patch);
@@ -162,12 +209,27 @@ export async function requestFlashcards(ctx: ServiceContext, userId: string, les
       hasMaterial: ordered[index]!.current_version_id !== null,
     };
   });
-  if (latest && (latest.status === 'queued' || latest.status === 'running')) return { jobId: latest.id, created: false };
-  if (!hasMaterial) throw new ServiceError('conflict', 'Open the lesson first: the cards are written from it.');
-  if (counts.aiSets >= MAX_AI_CARD_SETS) throw new ServiceError('conflict', `You already have ${MAX_AI_CARD_SETS} sets of cards for this lesson. Add your own cards instead.`);
-  if (counts.cards + AI_CARDS_PER_SET > CARDS_PER_LESSON) throw new ServiceError('conflict', 'This lesson has as many cards as it can hold. Delete some first.');
+  if (latest && (latest.status === 'queued' || latest.status === 'running'))
+    return { jobId: latest.id, created: false };
+  if (!hasMaterial)
+    throw new ServiceError('conflict', 'Open the lesson first: the cards are written from it.');
+  if (counts.aiSets >= MAX_AI_CARD_SETS)
+    throw new ServiceError(
+      'conflict',
+      `You already have ${MAX_AI_CARD_SETS} sets of cards for this lesson. Add your own cards instead.`,
+    );
+  if (counts.cards + AI_CARDS_PER_SET > CARDS_PER_LESSON)
+    throw new ServiceError(
+      'conflict',
+      'This lesson has as many cards as it can hold. Delete some first.',
+    );
 
-  await assertAiAllowed(ctx, userId, 'ai_flashcards', 'You have made many flashcard sets recently. Please try again later today.');
+  await assertAiAllowed(
+    ctx,
+    userId,
+    'ai_flashcards',
+    'You have made many flashcard sets recently. Please try again later today.',
+  );
   const { id, created } = await asSystem(ctx.db, (tx) =>
     jobs.enqueueJob(tx, {
       userId,
@@ -186,27 +248,42 @@ const jobPayloadSchema = z.object({ lessonId: z.uuid() });
 /** Worker handler: writes, validates and saves a set of cards for one lesson. */
 export const generateFlashcardsJob: JobHandler = async ({ ctx, job, progress, cancelled }) => {
   const parsed = jobPayloadSchema.safeParse(job.payload);
-  if (!parsed.success || !job.user_id) throw new JobError('This request is invalid.', false, 'bad flashcards job payload');
+  if (!parsed.success || !job.user_id)
+    throw new JobError('This request is invalid.', false, 'bad flashcards job payload');
   const userId = job.user_id;
   const { lessonId } = parsed.data;
 
   const loaded = await asSystem(ctx.db, async (tx) => {
     const owned = await loadOwnedLesson(tx, userId, lessonId).catch((error) => {
-      if (error instanceof ServiceError) throw new JobError('This lesson is no longer available.', false, error.message);
+      if (error instanceof ServiceError)
+        throw new JobError('This lesson is no longer available.', false, error.message);
       throw error;
     });
     const entry = owned.ordered[owned.index]!;
-    const version = entry.current_version_id ? await lessons.getVersion(tx, entry.current_version_id) : undefined;
+    const version = entry.current_version_id
+      ? await lessons.getVersion(tx, entry.current_version_id)
+      : undefined;
     const existing = await flashcards.lessonFronts(tx, userId, lessonId, 60);
-    return { tree: owned.tree, entry, markdown: version?.status === 'ready' ? version.content_md : null, existing };
+    return {
+      tree: owned.tree,
+      entry,
+      markdown: version?.status === 'ready' ? withoutCitationMarkers(version.content_md) : null,
+      existing,
+    };
   });
-  if (!loaded.markdown) throw new JobError('Open the lesson first: the cards are written from it.', false, 'lesson not written');
+  if (!loaded.markdown)
+    throw new JobError(
+      'Open the lesson first: the cards are written from it.',
+      false,
+      'lesson not written',
+    );
   await assertWithinBudget(ctx, userId).catch((error) => {
     throw error instanceof ServiceError ? new JobError(error.message, false) : error;
   });
 
   const concepts = new Map<string, { id: string; name: string }>();
-  for (const o of loaded.entry.objectives) for (const c of o.concepts) concepts.set(c.slug, { id: c.id, name: c.name });
+  for (const o of loaded.entry.objectives)
+    for (const c of o.concepts) concepts.set(c.slug, { id: c.id, name: c.name });
 
   await progress(10, 'Writing cards');
   const { data, record } = await modelFor(ctx, userId).generateStructured({
@@ -226,9 +303,17 @@ export const generateFlashcardsJob: JobHandler = async ({ ctx, job, progress, ca
       avoidFronts: loaded.existing.map((f) => f.slice(0, 200)),
     }),
   });
-  const result = normalizeFlashcards(data, { conceptKeys: [...concepts.keys()], existingFronts: loaded.existing, minCards: Math.ceil(AI_CARDS_PER_SET / 2) });
+  const result = normalizeFlashcards(data, {
+    conceptKeys: [...concepts.keys()],
+    existingFronts: loaded.existing,
+    minCards: Math.ceil(AI_CARDS_PER_SET / 2),
+  });
   if (!result.ok) {
-    throw new JobError('We couldn’t write a good set of cards this time. Please try again.', true, `flashcards invalid: ${result.problems.join(' | ')}`);
+    throw new JobError(
+      'We couldn’t write a good set of cards this time. Please try again.',
+      true,
+      `flashcards invalid: ${result.problems.join(' | ')}`,
+    );
   }
 
   await progress(90, 'Saving');
@@ -240,7 +325,14 @@ export const generateFlashcardsJob: JobHandler = async ({ ctx, job, progress, ca
         lessonId,
         pathId: loaded.tree.id,
         jobId: job.id,
-        cards: result.cards.slice(0, AI_CARDS_PER_SET).map((c) => ({ type: c.type, front: c.front, back: c.back, conceptIds: c.conceptKeys.map((k) => concepts.get(k)!.id) })),
+        cards: result.cards
+          .slice(0, AI_CARDS_PER_SET)
+          .map((c) => ({
+            type: c.type,
+            front: c.front,
+            back: c.back,
+            conceptIds: c.conceptKeys.map((k) => concepts.get(k)!.id),
+          })),
       })
       .catch(mapCap),
   );
@@ -269,7 +361,10 @@ export async function getDecks(ctx: ServiceContext, userId: string) {
       totals: {
         cards: all.reduce((n, d) => n + d.total, 0),
         due: all.reduce((n, d) => n + d.due, 0),
-        newAvailable: Math.min(newAllowance, all.reduce((n, d) => n + d.newCards, 0)),
+        newAvailable: Math.min(
+          newAllowance,
+          all.reduce((n, d) => n + d.newCards, 0),
+        ),
       },
       newAllowance,
       reviewedToday,
@@ -283,14 +378,26 @@ export async function getDeck(ctx: ServiceContext, userId: string, pathId: strin
   if (!uuid.safeParse(pathId).success) throw new ServiceError('not_found', PATH_NOT_FOUND);
   const now = ctx.now();
   return asUser(ctx.db, userId, async (tx) => {
-    const path = await tx.selectFrom('learning_paths').select(['id', 'title', 'owner_id']).where('id', '=', pathId).executeTakeFirst();
+    const path = await tx
+      .selectFrom('learning_paths')
+      .select(['id', 'title', 'owner_id'])
+      .where('id', '=', pathId)
+      .executeTakeFirst();
     if (!path || path.owner_id !== userId) throw new ServiceError('not_found', PATH_NOT_FOUND);
-    const [rows, counts] = await Promise.all([flashcards.listCards(tx, userId, { pathId }), flashcards.deckCounts(tx, userId, now)]);
+    const [rows, counts] = await Promise.all([
+      flashcards.listCards(tx, userId, { pathId }),
+      flashcards.deckCounts(tx, userId, now),
+    ]);
     const c = counts.find((d) => d.pathId === pathId);
     return {
       path: { id: path.id, title: path.title },
       cards: rows.map(cardView),
-      counts: { total: c?.total ?? 0, due: c?.due ?? 0, newCards: c?.newCards ?? 0, suspended: c?.suspended ?? 0 },
+      counts: {
+        total: c?.total ?? 0,
+        due: c?.due ?? 0,
+        newCards: c?.newCards ?? 0,
+        suspended: c?.suspended ?? 0,
+      },
     };
   });
 }
@@ -302,7 +409,13 @@ export type DeckView = Awaited<ReturnType<typeof getDeck>>;
 
 type ScheduledRow = Awaited<ReturnType<typeof flashcards.dueCards>>[number];
 
-function reviewCardView(r: Omit<ScheduledRow, 'lesson_title' | 'notebook_title'> & { lesson_title?: string | null; notebook_title?: string | null }, now: Date) {
+function reviewCardView(
+  r: Omit<ScheduledRow, 'lesson_title' | 'notebook_title'> & {
+    lesson_title?: string | null;
+    notebook_title?: string | null;
+  },
+  now: Date,
+) {
   const intervals = previewIntervals(r as StoredSchedule, now);
   return {
     id: r.id,
@@ -318,7 +431,12 @@ function reviewCardView(r: Omit<ScheduledRow, 'lesson_title' | 'notebook_title'>
     passage: passageView(r),
     state: cardStateOf(r.state) as CardState,
     dueAt: r.due_at,
-    intervals: { 1: intervals[1].label, 2: intervals[2].label, 3: intervals[3].label, 4: intervals[4].label },
+    intervals: {
+      1: intervals[1].label,
+      2: intervals[2].label,
+      3: intervals[3].label,
+      4: intervals[4].label,
+    },
   };
 }
 export type ReviewCardView = ReturnType<typeof reviewCardView>;
@@ -327,17 +445,29 @@ export type ReviewCardView = ReturnType<typeof reviewCardView>;
  * A batch of cards to review now: everything due (most overdue first), then new cards up to today's
  * allowance. Optionally limited to one path or one notebook (cards from sources, R4b).
  */
-export async function getReviewSession(ctx: ServiceContext, userId: string, opts: { pathId?: string; notebookId?: string } = {}) {
+export async function getReviewSession(
+  ctx: ServiceContext,
+  userId: string,
+  opts: { pathId?: string; notebookId?: string } = {},
+) {
   const pathId = opts.pathId && uuid.safeParse(opts.pathId).success ? opts.pathId : undefined;
   if (opts.pathId && !pathId) throw new ServiceError('not_found', PATH_NOT_FOUND);
-  const notebookId = !pathId && opts.notebookId && uuid.safeParse(opts.notebookId).success ? opts.notebookId : undefined;
-  if (!pathId && opts.notebookId && !notebookId) throw new ServiceError('not_found', NOTEBOOK_NOT_FOUND);
+  const notebookId =
+    !pathId && opts.notebookId && uuid.safeParse(opts.notebookId).success
+      ? opts.notebookId
+      : undefined;
+  if (!pathId && opts.notebookId && !notebookId)
+    throw new ServiceError('not_found', NOTEBOOK_NOT_FOUND);
   const now = ctx.now();
   return asUser(ctx.db, userId, async (tx) => {
     let pathTitle: string | null = null;
     let notebookTitle: string | null = null;
     if (pathId) {
-      const path = await tx.selectFrom('learning_paths').select(['title', 'owner_id']).where('id', '=', pathId).executeTakeFirst();
+      const path = await tx
+        .selectFrom('learning_paths')
+        .select(['title', 'owner_id'])
+        .where('id', '=', pathId)
+        .executeTakeFirst();
       if (!path || path.owner_id !== userId) throw new ServiceError('not_found', PATH_NOT_FOUND);
       pathTitle = path.title;
     }
@@ -353,14 +483,32 @@ export async function getReviewSession(ctx: ServiceContext, userId: string, opts
       flashcards.notebookDeckCounts(tx, userId, now),
     ]);
     const allowance = Math.max(0, NEW_CARDS_PER_DAY - startedToday);
-    const fresh = await flashcards.newCards(tx, userId, { pathId, notebookId, limit: Math.min(allowance, REVIEW_BATCH - due.length) });
-    const scoped: DeckCounts[] = pathId ? pathCounts.filter((d) => d.pathId === pathId) : notebookId ? notebookCounts.filter((d) => d.notebookId === notebookId) : [...pathCounts, ...notebookCounts];
-    const nextDue = scoped.map((d) => d.nextDue).filter((d): d is Date => d !== null && d > now).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
+    const fresh = await flashcards.newCards(tx, userId, {
+      pathId,
+      notebookId,
+      limit: Math.min(allowance, REVIEW_BATCH - due.length),
+    });
+    const scoped: DeckCounts[] = pathId
+      ? pathCounts.filter((d) => d.pathId === pathId)
+      : notebookId
+        ? notebookCounts.filter((d) => d.notebookId === notebookId)
+        : [...pathCounts, ...notebookCounts];
+    const nextDue =
+      scoped
+        .map((d) => d.nextDue)
+        .filter((d): d is Date => d !== null && d > now)
+        .sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
     return {
       path: pathId ? { id: pathId, title: pathTitle! } : null,
       notebook: notebookId ? { id: notebookId, title: notebookTitle! } : null,
       cards: [...due, ...fresh].map((r) => reviewCardView(r, now)),
-      remaining: { due: scoped.reduce((n, d) => n + d.due, 0), newCards: Math.min(allowance, scoped.reduce((n, d) => n + d.newCards, 0)) },
+      remaining: {
+        due: scoped.reduce((n, d) => n + d.due, 0),
+        newCards: Math.min(
+          allowance,
+          scoped.reduce((n, d) => n + d.newCards, 0),
+        ),
+      },
       totalCards: scoped.reduce((n, d) => n + d.total - d.suspended, 0),
       nextDue,
       newAllowance: allowance,
@@ -391,10 +539,15 @@ export async function reviewCard(ctx: ServiceContext, userId: string, raw: unkno
     const card = await flashcards.getCard(tx, userId, cardId);
     if (!card) throw new ServiceError('not_found', CARD_NOT_FOUND);
     if (card.suspended) throw new ServiceError('conflict', 'This card is suspended.');
-    if (card.version !== version) throw new ServiceError('conflict', 'This card was just reviewed somewhere else.');
+    if (card.version !== version)
+      throw new ServiceError('conflict', 'This card was just reviewed somewhere else.');
 
     const next = reviewSchedule(card as StoredSchedule, rating as ReviewRating, now);
-    const repeated = await flashcards.reviewedSince(tx, cardId, new Date(now.getTime() - REPEAT_WINDOW_MS));
+    const repeated = await flashcards.reviewedSince(
+      tx,
+      cardId,
+      new Date(now.getTime() - REPEAT_WINDOW_MS),
+    );
     const saved = await flashcards.updateSchedule(tx, cardId, version, next);
     if (!saved) throw new ServiceError('conflict', 'This card was just reviewed somewhere else.');
     const review = await flashcards.insertReview(tx, {
@@ -412,8 +565,20 @@ export async function reviewCard(ctx: ServiceContext, userId: string, raw: unkno
       reviewedAt: now,
     });
     // Cards from sources practise no course concepts (R4b): they never move the learner model.
-    if (card.path_id) await recordReviewEvidence(tx, { userId, cardId, reviewId: review.id, rating, repeated, pathId: card.path_id, now });
-    await recordStudy(tx, userId, now, { reviews: 1, reviewSeconds: Math.min(STUDY.maxReviewSeconds, (durationMs ?? 0) / 1000) });
+    if (card.path_id)
+      await recordReviewEvidence(tx, {
+        userId,
+        cardId,
+        reviewId: review.id,
+        rating,
+        repeated,
+        pathId: card.path_id,
+        now,
+      });
+    await recordStudy(tx, userId, now, {
+      reviews: 1,
+      reviewSeconds: Math.min(STUDY.maxReviewSeconds, (durationMs ?? 0) / 1000),
+    });
 
     const again = next.dueAt.getTime() - now.getTime() <= 30 * 60_000;
     let requeue: ReviewCardView | null = null;
@@ -426,10 +591,23 @@ export async function reviewCard(ctx: ServiceContext, userId: string, raw: unkno
 }
 
 /** Retrieval evidence from one review, for each concept the card practises (AI cards only). */
-async function recordReviewEvidence(tx: Executor, input: { userId: string; cardId: string; reviewId: string; rating: ReviewRating; repeated: boolean; pathId: string; now: Date }) {
+async function recordReviewEvidence(
+  tx: Executor,
+  input: {
+    userId: string;
+    cardId: string;
+    reviewId: string;
+    rating: ReviewRating;
+    repeated: boolean;
+    pathId: string;
+    now: Date;
+  },
+) {
   const conceptIds = await flashcards.cardConceptIds(tx, input.cardId);
   if (conceptIds.length === 0) return;
-  const weight = Math.round(EVIDENCE_WEIGHTS.retrieval * (input.repeated ? MASTERY.repeatFactor : 1) * 1000) / 1000;
+  const weight =
+    Math.round(EVIDENCE_WEIGHTS.retrieval * (input.repeated ? MASTERY.repeatFactor : 1) * 1000) /
+    1000;
   await learner.insertEvidence(
     tx,
     conceptIds.map((conceptId) => ({

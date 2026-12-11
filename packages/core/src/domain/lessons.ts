@@ -77,6 +77,11 @@ export function lessonLiveState(job: JobLike | undefined, jobVersion: VersionLik
 }
 
 /** Normalises generated lesson Markdown: drops a leading title heading and surrounding whitespace. */
+/** Lesson text without citation markers ([[3]], [[?]]), for prompts that use a lesson as context. */
+export function withoutCitationMarkers(markdown: string): string {
+  return markdown.replace(/ ?\[\[(?:\d+|\?)\]\]/g, '');
+}
+
 export function cleanLessonMarkdown(text: string): string {
   return text.replace(/^\s*#\s+[^\n]*\n+/, '').trim();
 }

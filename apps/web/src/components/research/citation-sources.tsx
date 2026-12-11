@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { citationPlace, passageHref } from '@/lib/markdown/cited-markdown';
+import { citationPlace, passageHref } from '@/lib/markdown/citations';
 import type { CitationView } from '@/lib/research-types';
 
 /** The numbered sources under an answer or a study material: title, place, quote and a link to the passage. */

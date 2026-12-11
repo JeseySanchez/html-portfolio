@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Components } from 'react-markdown';
 import { safeUrl } from './plugins';
 
@@ -6,16 +7,19 @@ import { safeUrl } from './plugins';
  * rendered (react-markdown's default). Images are replaced by their description, because generated
  * lessons must not load remote content; links open in a new tab and only to http(s).
  */
+/** A link the model wrote: web links only, opened in a new tab. */
+export function WebLink({ href, children }: { href?: string; children?: ReactNode }) {
+  const url = href ? safeUrl(href) : null;
+  if (!url) return <span>{children}</span>;
+  return (
+    <a href={url} target="_blank" rel="noopener noreferrer nofollow">
+      {children}
+    </a>
+  );
+}
+
 export const markdownComponents: Components = {
-  a({ href, children }) {
-    const url = href ? safeUrl(href) : null;
-    if (!url) return <span>{children}</span>;
-    return (
-      <a href={url} target="_blank" rel="noopener noreferrer nofollow">
-        {children}
-      </a>
-    );
-  },
+  a: WebLink,
   img({ alt }) {
     return alt ? <span className="lm-image-alt">[{alt}]</span> : null;
   },

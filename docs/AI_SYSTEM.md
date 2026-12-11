@@ -43,6 +43,8 @@ interface SpeechModel { tts(...): Promise<Audio>; stt(...): Promise<Transcript> 
 | Flashcard generation | `claude-opus-5-5` | low | structured output |
 | Tutor-signal classifier, titles, summaries | `claude-opus-5-5` | low | structured output, async |
 | Source and query embeddings (R2, D-035) | Voyage `voyage-4`, 1024 dimensions | n/a | `source_embedding` (worker, batched) and `search_query_embedding` (per search); cost in the ledger |
+| Course from a notebook (R5, D-040) | `claude-opus-5-5` | high (32k output) | worker job; the chosen sources whole as numbered passages in a cached context block; structured output: a curriculum whose lessons list their passages, one repair round (`notebook_course`) |
+| Lesson of a course from a notebook (R5, D-040) | `claude-opus-5-5` | medium (16k output) | worker job, streamed; the lesson's own passages as `search_result` blocks with **citations enabled**, checked as in R3; extra explanation in a "Beyond your sources:" paragraph (`source_lesson`) |
 | Flashcards from sources (R4b, D-038) | `claude-opus-5-5` | medium (12k output) | worker job; the chosen sources whole as numbered passages in a cached context block; structured output with a passage number and quote per card, each quote found in its passage (`source_cards`) |
 | Quiz from sources (R4b, D-038) | `claude-opus-5-5` | medium (16k output) | worker job; as above, 10 questions, one repair round (`source_quiz`) |
 | Study materials (R4a, D-037) | `claude-opus-5-5` | medium (16k output) | worker job, streamed; the chosen sources whole (≤ ~100k tokens) as `search_result` blocks with **citations enabled**, checked as in R3 (`study_material`) |

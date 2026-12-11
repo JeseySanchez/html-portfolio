@@ -169,13 +169,26 @@ export async function collectUserData(db: Executor, userId: string) {
       ? Promise.resolve([])
       : db
           .selectFrom('lesson_versions')
-          .select(['lesson_id', 'version', 'status', 'adjustment', 'content_md', 'model', 'created_at'])
+          .select(['id', 'lesson_id', 'version', 'status', 'adjustment', 'content_md', 'model', 'created_at'])
           .where('path_id', 'in', ownedPathIds)
           .where('status', '=', 'ready')
           .orderBy('lesson_id')
           .orderBy('version')
           .execute(),
   ]);
+  const [lessonCitations, lessonPassages] =
+    ownedPathIds.length === 0
+      ? [[], []]
+      : await Promise.all([
+          db
+            .selectFrom('lesson_citations')
+            .select(['version_id', 'ordinal', 'source_id', 'source_title', 'page_start', 'page_end', 'char_start', 'char_end', 'quote'])
+            .where('path_id', 'in', ownedPathIds)
+            .orderBy('version_id')
+            .orderBy('ordinal')
+            .execute(),
+          db.selectFrom('lesson_passages').select(['lesson_id', 'chunk_id', 'position']).where('path_id', 'in', ownedPathIds).orderBy('lesson_id').orderBy('position').execute(),
+        ]);
   return {
     format: 'lumen-export',
     version: 1,
@@ -189,7 +202,8 @@ export async function collectUserData(db: Executor, userId: string) {
     enrollments,
     generation_jobs: jobs,
     lesson_progress: lessonProgress,
-    lesson_versions: lessonVersions,
+    lesson_versions: lessonVersions.map(({ id, ...v }) => ({ ...v, citations: lessonCitations.filter((c) => c.version_id === id).map(({ version_id: _version, ...c }) => c) })),
+    lesson_passages: lessonPassages,
     assessments: assessments.map((a) => ({
       ...a,
       questions: questions.filter((q) => q.assessment_id === a.id),

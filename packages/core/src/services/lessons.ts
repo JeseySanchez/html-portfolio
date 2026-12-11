@@ -1,5 +1,5 @@
-import { lessonPrompt, targetWords, type AiObserver } from '@lumen/ai';
-import { asSystem, asUser, curriculum, jobs, lessons, profiles } from '@lumen/db';
+import { AiError, buildSourceLessonRequest, lessonPrompt, sourceLessonPrompt, targetWords, type AiObserver, type AiRequestRecord, type CitableResult } from '@lumen/ai';
+import { asSystem, asUser, curriculum, jobs, lessons, profiles, research, studyMaterials } from '@lumen/db';
 import { z } from 'zod';
 import {
   cleanLessonMarkdown,
@@ -14,7 +14,9 @@ import {
   writingProgress,
   type LessonAdjustment,
 } from '../domain';
+import { assembleAnswer, citableBlocks, passageTitle, type SentPassage } from '../domain/research-answers';
 import { JobError, type JobHandler } from '../jobs/runner';
+import type { CitationView } from './research-answers';
 import { assertAiAllowed, assertWithinBudget, ledgerObserver } from './ai-usage';
 import { ServiceError, validationError, type ServiceContext } from './context';
 import { recordStudy } from './study';
@@ -66,17 +68,23 @@ export async function getLesson(ctx: ServiceContext, userId: string, lessonId: s
       lessons.countVersions(tx, lessonId),
     ]);
     const jobVersion = job ? await lessons.versionForJob(tx, job.id) : undefined;
+    const citations = current?.status === 'ready' ? await lessons.listVersionCitations(tx, current.id) : [];
     const completed = new Set(pathProgress.filter((p) => p.status === 'completed').map((p) => p.lesson_id));
     const strip = (l: (typeof ordered)[number] | undefined) => (l ? { id: l.id, title: l.title } : null);
     return {
       path: { id: tree.id, title: tree.title, status: tree.status, subjectName: tree.subject_name },
+      /** The notebook a course from sources was made from (null for other paths, or once it is deleted). */
+      notebook: tree.notebook_id ? { id: tree.notebook_id, title: tree.notebook_title ?? 'Notebook' } : null,
+      citations: citations.map(
+        (c): CitationView => ({ ordinal: c.ordinal, sourceId: c.source_id, sourceTitle: c.source_title, pageStart: c.page_start, pageEnd: c.page_end, at: c.char_start, len: c.char_end - c.char_start, quote: c.quote }),
+      ),
       module: { id: entry.module.id, title: entry.module.title, position: entry.module.position },
       moduleLessons: entry.module.lessons.map((l) => ({ id: l.id, title: l.title, completed: completed.has(l.id) })),
       lesson: { id: entry.id, title: entry.title, kind: entry.kind, estMinutes: entry.est_minutes, objectives: entry.objectives },
       position: { index, total: ordered.length, completedCount: completed.size },
       previous: strip(ordered[index - 1]),
       next: strip(ordered[index + 1]),
-      content: current?.status === 'ready' ? { versionId: current.id, version: current.version, markdown: current.content_md, adjustment: current.adjustment } : null,
+      content: current?.status === 'ready' ? { versionId: current.id, version: current.version, markdown: current.content_md, adjustment: current.adjustment, fromSources: current.prompt_id === 'source_lesson' } : null,
       live: lessonLiveState(job, jobVersion, current?.status === 'ready' ? current.id : null),
       progress: progress ?? null,
       canRewrite: versionCount < MAX_LESSON_VERSIONS,
@@ -190,11 +198,17 @@ export const generateLessonJob: JobHandler = async ({ ctx, job, progress }) => {
     throw error instanceof ServiceError ? new JobError(error.message, false) : error;
   });
 
-  const prompt = lessonPrompt.build(promptInput(tree, ordered, index, style, adjustment));
+  // A lesson of a course from sources is written from its own passages, with citations (D-040). If they
+  // are gone (sources removed) or the model can't cite, it is written like any other lesson.
+  const sourced = tree.notebook_id ? await loadLessonPassages(ctx, userId, lessonId, tree.notebook_id) : null;
+  const citing = sourced !== null && typeof ctx.createTextModel(() => {}).streamCited === 'function';
+  const used = citing ? sourceLessonPrompt : lessonPrompt;
   const versionId = await asSystem(ctx.db, (tx) =>
-    lessons.startVersion(tx, { lessonId, pathId: tree.id, jobId: job.id, adjustment, promptId: lessonPrompt.id, promptVersion: lessonPrompt.version }),
+    lessons.startVersion(tx, { lessonId, pathId: tree.id, jobId: job.id, adjustment, promptId: used.id, promptVersion: used.version }),
   );
   await progress(10, 'Writing your lesson');
+  if (citing) return writeFromSources(ctx, userId, { lessonId, versionId, sourced: sourced!, input: promptInput(tree, ordered, index, style, adjustment), progress });
+  const prompt = lessonPrompt.build(promptInput(tree, ordered, index, style, adjustment));
 
   let model = 'unknown';
   const ledger = ledgerObserver(ctx, userId);
@@ -230,6 +244,93 @@ export const generateLessonJob: JobHandler = async ({ ctx, job, progress }) => {
   }
   return { lessonId, versionId };
 };
+
+/** The notebook passages a lesson is written from, cut as for study materials, in the assigned order. */
+async function loadLessonPassages(ctx: ServiceContext, userId: string, lessonId: string, notebookId: string) {
+  return asSystem(ctx.db, async (tx) => {
+    const refs = await lessons.lessonPassages(tx, lessonId);
+    if (refs.length === 0) return null;
+    const segments = await studyMaterials.sourceSegments(tx, [...new Set(refs.map((r) => r.source_id))]);
+    const byChunk = new Map(segments.map((s) => [s.chunk_id, s]));
+    const chosen = refs.map((r) => byChunk.get(r.chunk_id)).filter((s) => s !== undefined);
+    if (chosen.length === 0) return null;
+    const notebook = await research.getNotebook(tx, userId, notebookId);
+    return { notebookTitle: notebook?.title ?? 'Notebook', segments: chosen };
+  });
+}
+
+/** Streams a lesson from its passages with citations enabled, then keeps only the citations that check out. */
+async function writeFromSources(
+  ctx: ServiceContext,
+  userId: string,
+  w: {
+    lessonId: string;
+    versionId: string;
+    sourced: NonNullable<Awaited<ReturnType<typeof loadLessonPassages>>>;
+    input: ReturnType<typeof promptInput>;
+    progress: (percent: number, stage: string) => Promise<void>;
+  },
+) {
+  const { segments } = w.sourced;
+  const sent: SentPassage[] = segments.map((s) => ({
+    chunkId: s.chunk_id,
+    sourceId: s.source_id,
+    sourceTitle: s.source_title,
+    pageStart: s.page_start,
+    pageEnd: s.page_end,
+    charStart: s.char_start,
+    blocks: citableBlocks(s.text),
+  }));
+  const results: CitableResult[] = segments.map((s, i) => ({
+    source: `chunk:${s.chunk_id}`,
+    title: passageTitle({ sourceTitle: s.source_title, pageStart: s.page_start, pageEnd: s.page_end, headingPath: s.heading_path }),
+    blocks: sent[i]!.blocks.map((b) => b.text),
+  }));
+  const request = buildSourceLessonRequest({ ...w.input, notebookTitle: w.sourced.notebookTitle });
+
+  let record: AiRequestRecord | null = null;
+  const ledger = ledgerObserver(ctx, userId);
+  const observer: AiObserver = async (r) => {
+    record = r;
+    await ledger(r);
+  };
+  const model = ctx.createTextModel!(observer);
+  const target = targetWords(w.input.estMinutes);
+  let text = '';
+  let lastWrite = 0;
+  try {
+    for await (const event of model.streamCited!({
+      feature: sourceLessonPrompt.feature,
+      promptId: sourceLessonPrompt.id,
+      promptVersion: sourceLessonPrompt.version,
+      system: request.system,
+      history: [],
+      results,
+      question: request.question,
+    })) {
+      if (event.type === 'text') {
+        text += event.text;
+        const now = Date.now();
+        if (now - lastWrite >= PARTIAL_WRITE_MS) {
+          lastWrite = now;
+          await asSystem(ctx.db, (tx) => lessons.writePartial(tx, w.versionId, cleanLessonMarkdown(text)));
+          await w.progress(writingProgress(countWords(text), target), 'Writing your lesson');
+        }
+        continue;
+      }
+      const answer = assembleAnswer(event.blocks, sent);
+      const content = cleanLessonMarkdown(answer.content);
+      if (countWords(content) < 80) throw new JobError('The lesson came back too short. Please try again.', true, `short lesson: ${countWords(content)} words`);
+      const r = record as AiRequestRecord | null;
+      await asSystem(ctx.db, (tx) => lessons.finishVersion(tx, w.versionId, content, r?.model ?? 'unknown', answer.citations));
+      return { lessonId: w.lessonId, versionId: w.versionId, citations: answer.citations.length, dropped: answer.dropped };
+    }
+    throw new AiError('truncated', 'stream ended without a final message', true);
+  } catch (error) {
+    await asSystem(ctx.db, (tx) => lessons.failVersion(tx, w.versionId));
+    throw error;
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Progress and reading preferences
